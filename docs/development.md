@@ -9,6 +9,13 @@ anything a plugin author or contributor needs lives here.
 
 ## Building
 
+Use Node 24 (`nvm use`) and run `npm ci` after checkout or a lockfile change.
+Run `npm run test:watch` while editing. Before committing, stop any `npm run dev`
+watcher and run `npm run verify`. It runs both CI jobs locally without opening
+Obsidian. The build job rewrites `main.js` and fails on an unstaged bundle
+difference. For an intentional source change, inspect and stage the rebuilt
+bundle with its source, then rerun verification.
+
 The plugin is written in TypeScript. You don't need to know TS to ask for
 changes — describe what you want in natural language and the code will be
 updated and rebuilt. To build manually:

@@ -23,12 +23,7 @@ In Obsidian, run **Reload app without saving** from the command palette (`Cmd/Ct
 ## Checks before you open a PR
 
 ```bash
-npm run build          # release bundle; main.js is committed with source changes
-npm run check          # TypeScript type-check
-npm test               # unit tests (vitest)
-npm run lint           # ESLint
-npm run format:check   # Prettier (run `npm run format` to fix)
-npm run check:scanner  # the community scanner's two passes
+npm run verify
 ```
 
 CI runs the same set and also fails if the committed `main.js` differs from a fresh build (`git diff --exit-code -- main.js`). The scanner's CSS pass has a tracked baseline; see [The community scanner](docs/development.md#the-community-scanner-ci).
