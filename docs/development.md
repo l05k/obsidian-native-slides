@@ -9,6 +9,13 @@ anything a plugin author or contributor needs lives here.
 
 ## Building
 
+Use Node 24 (`nvm use`) and run `npm ci` after checkout or a lockfile change.
+Run `npm run test:watch` while editing. Before committing, stop any `npm run dev`
+watcher and run `npm run verify`. It runs both CI jobs locally without opening
+Obsidian. The build job rewrites `main.js` and fails on an unstaged bundle
+difference. For an intentional source change, inspect and stage the rebuilt
+bundle with its source, then rerun verification.
+
 The plugin is written in TypeScript. You don't need to know TS to ask for
 changes — describe what you want in natural language and the code will be
 updated and rebuilt. To build manually:
@@ -132,9 +139,9 @@ const basePath = await cdp.eval(`app.vault.adapter.getBasePath()`);
 if (basePath !== EXPECTED_VAULT) throw new Error(`refusing to drive ${basePath}`);
 ```
 
-`EXPECTED_VAULT` is this repository's `example-vault/`. `connect()` asks every page target on the
-port: zero matches means the vault is not open, and **several matches means the identity is
-ambiguous — stop, do not pick one.** Both cases abort.
+Use a dedicated instance on port 9333 (override with `OBSIDIAN_CDP_PORT`).
+The endpoint must expose exactly one page. Before reading any window state,
+`connect()` rejects shared endpoints. It then verifies the vault path and focus.
 
 **`scripts/vault-cdp.mjs` does exactly this**, and is the intended entry point: it refuses to connect
 unless precisely one window holds `example-vault/`, and re-checks that identity before every input
@@ -156,39 +163,26 @@ A multi-step check is a script that imports it — whether it belongs in `script
 outside the repository is the rule in
 [`.agents/skills/vault-cdp-testing/SKILL.md`](../.agents/skills/vault-cdp-testing/SKILL.md):
 
-**Run captures in a dedicated instance, not the one you are working in.** Two independent reasons,
-and neither is about raising a window — nothing in the capture path focuses or raises an OS window,
-and `Page.bringToFront` has not even been enough to lift one here (see the incidents below).
-
-- **The input hazard is about _which window_, not about raising it.** CDP drives by vault identity —
-  `connect()` asks each window `app.vault.adapter.getBasePath()`, never the OS focus — so if
-  `example-vault/` happens to be open in the window the user is _already_ typing in, `connect()`
-  succeeds (right vault, wrong instance) and the check's `openLinkText` swaps that window's active
-  note. The user's next keystroke then lands in the note the check just opened, which in
-  `example-vault/` is a tracked fixture. That is exactly how an `Enter` got into
-  `tests/typography-sample-media.md`.
-- **The reproducibility hazard is separate.** A backgrounded or occluded window is throttled by
-  Chromium, so its rasterisation is not reproducible.
-
-Both are answered by the same remedy: a second Obsidian holding only `example-vault/`, launched out
-of the foreground and with throttling disabled.
+**Run captures in a dedicated background instance.** A check may switch notes
+while you type. Never point it at your daily instance. On macOS, create a fresh
+profile containing only this checkout's example vault. The flags below reduce
+background throttling during screenshots. Wait for startup and verify the vault
+path and plugin version with `state` before running a capture.
 
 ```sh
+profile=$(mktemp -d) || exit 1
+node -e 'const path = require("node:path").resolve("example-vault");
+  console.log(JSON.stringify({vaults:{"0123456789abcdef":{path,ts:Date.now(),open:true}}}))' > "$profile/obsidian.json"
 open -g -na Obsidian --args \
-  --user-data-dir=/tmp/ns-obsidian-profile --remote-debugging-port=9333 \
+  --user-data-dir="$profile" --remote-debugging-port=9333 \
   --disable-background-timer-throttling --disable-backgrounding-occluded-windows \
   --disable-renderer-backgrounding --disable-features=CalculateNativeWinOcclusion
-OBSIDIAN_CDP_PORT=9333 npm run check:visual -- --out /tmp/ns-after
 ```
 
-Seed `/tmp/ns-obsidian-profile/obsidian.json` with just this vault the first time — otherwise a fresh
-profile opens the vault chooser and `connect()` aborts on zero matches. `-g` is about the **launch**,
-not the capture: it keeps `open` from activating the new instance, so it never comes to the
-foreground. Every check script honours `OBSIDIAN_CDP_PORT`, and the guard still applies — a dedicated
-instance holding only `example-vault/` is exactly one match. `connect()` also **refuses a window that
-reports `document.hasFocus() === true`** — the input hazard enforced mechanically instead of by
-convention — and `NS_ALLOW_FOCUSED_WINDOW=1` overrides that when a human deliberately wants to watch
-the check run.
+```sh
+node scripts/vault-cdp.mjs state
+npm run check:visual -- --out /tmp/ns-after
+```
 
 ```js
 import { connect, sameArray } from "<repo>/scripts/vault-cdp.mjs";
@@ -247,7 +241,7 @@ session off. They are plain Markdown you own and may edit.
 
 - **Repo-owned skills** — `dev-workflow` (the mandatory workflow of
   [Rule 1](../AGENTS.md), [Rule 2](../AGENTS.md) and [Rule 4](../AGENTS.md)),
-  `herdr-subagent` (the Herdr pane/subagent mechanics Rule 2 uses),
+  `herdr-subagent` (optional Herdr pane management),
   `code-review-herdr` (this repository's fork of the vendored `code-review`: same
   two-axis method, but each axis runs in its own Herdr pane, which is what Pi
   needs — it has no native sub-agent tool — and its axis panes are closed once their
@@ -260,7 +254,7 @@ session off. They are plain Markdown you own and may edit.
   at [aihero.dev/skills](https://www.aihero.dev/skills). The experimental
   `in-progress` / `misc` skills are deliberately left out. The vendored
   `code-review` keeps its upstream text (so `npx skills update` can still refresh
-  it) and is **not** what Rule 2 uses: `code-review-herdr` is the fork that runs.
+  it) and has a Pi-specific fork, `code-review-herdr`.
   Port upstream fixes into the fork by hand when it changes.
 - **Which vendored skills this repository names** — the repo-owned files outside
   the vendored set (`AGENTS.md`, `docs/`, and the four repo-owned skills

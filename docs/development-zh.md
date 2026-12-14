@@ -8,6 +8,12 @@
 
 ## 构建
 
+使用 Node 24（`nvm use`），首次检出或锁文件变更后执行 `npm ci`。
+编辑时用 `npm run test:watch` 持续运行相关测试。提交前先停止 `npm run dev`，
+再用 `npm run verify` 在本地执行两组 CI 检查，全程无需启动 Obsidian。
+构建会重写 `main.js`，若存在未暂存的产物差异，检查会失败。
+若差异来自预期的源码修改，核对后将产物与源码一起暂存，再次运行检查。
+
 插件用 TypeScript 编写。你不需要会 TS——用自然语言描述想改的功能即可，代码会更新并重新编译。
 手动构建：
 
@@ -109,8 +115,8 @@ const basePath = await cdp.eval(`app.vault.adapter.getBasePath()`);
 if (basePath !== EXPECTED_VAULT) throw new Error(`refusing to drive ${basePath}`);
 ```
 
-`EXPECTED_VAULT` 就是本仓库的 `example-vault/`。`connect()` 会问遍端口上的每个 page target：匹配数为 0
-说明库没打开；**匹配数 >1 说明身份有歧义 —— 停下来，不要挑一个。** 两种情况都中止。
+专用实例默认使用 9333 端口，可通过 `OBSIDIAN_CDP_PORT` 指定其他端口。
+端点必须恰好提供一个页面。`connect()` 会在读取窗口状态前拒绝多页面端点，再核对库路径和焦点。
 
 **`scripts/vault-cdp.mjs` 做的就是这件事**，也是推荐的入口：除非恰好有一个窗口持有 `example-vault/`，
 否则它拒绝连接；并在每次派发输入前重新校验该身份。它是一个小型库 + 一次性命令的 CLI：
@@ -130,32 +136,24 @@ node scripts/vault-cdp.mjs delete-notes "Check A" "Check B"
 多步验证写在 `import` 它的脚本里 —— 它该放在 `scripts/` 还是仓库之外的临时文件，规则见
 [`.agents/skills/vault-cdp-testing/SKILL.md`](../.agents/skills/vault-cdp-testing/SKILL.md)：
 
-**截图要在专用实例里跑，不要用你正在工作的那个。** 两个彼此独立的原因，而且都跟「把窗口提到前台」无关
-—— 采集路径里没有任何一步会聚焦或提升 OS 窗口，`Page.bringToFront` 在本机甚至不足以把窗口抬起来
-（见下文的三次事故）。
-
-- **输入风险的关键是「哪个窗口」，而不是「是否提升」。** CDP 靠库身份选目标 —— `connect()` 问的是每个
-  窗口的 `app.vault.adapter.getBasePath()`，从不看 OS 焦点 —— 所以如果 `example-vault/` 恰好开在用户
-  *正在输入*的那个窗口里，`connect()` 会成功（库对、实例错），检查的 `openLinkText` 就会把那个窗口的
-  当前笔记换掉。用户的下一记击键于是落进检查刚打开的那篇笔记，而在 `example-vault/` 里那是被跟踪的
-  fixture。`tests/typography-sample-media.md` 里多出来的那个回车就是这么来的。
-- **可复现性风险是另一回事。** 后台或被遮挡的窗口会被 Chromium 节流，光栅化结果不可复现。
-
-两者由同一个补救办法解决：另起一个只装 `example-vault/` 的 Obsidian，以非前台方式启动并关闭节流。
+**只在专用后台实例中截图。** 检查会切换笔记，请勿连接日常使用的实例。
+在 macOS 上，以下命令会创建只包含当前项目示例库的临时配置，并减少后台截图时的节流。
+等待实例启动，用 `state` 确认库路径和插件版本后再运行截图检查。
 
 ```sh
+profile=$(mktemp -d) || exit 1
+node -e 'const path = require("node:path").resolve("example-vault");
+  console.log(JSON.stringify({vaults:{"0123456789abcdef":{path,ts:Date.now(),open:true}}}))' > "$profile/obsidian.json"
 open -g -na Obsidian --args \
-  --user-data-dir=/tmp/ns-obsidian-profile --remote-debugging-port=9333 \
+  --user-data-dir="$profile" --remote-debugging-port=9333 \
   --disable-background-timer-throttling --disable-backgrounding-occluded-windows \
   --disable-renderer-backgrounding --disable-features=CalculateNativeWinOcclusion
-OBSIDIAN_CDP_PORT=9333 npm run check:visual -- --out /tmp/ns-after
 ```
 
-首次需要往 `/tmp/ns-obsidian-profile/obsidian.json` 里只写入本库 —— 否则新 profile 会弹出库选择器，
-`connect()` 会因为匹配数为 0 而中止。`-g` 管的是**启动**而不是采集：它让 `open` 不激活新实例，因此
-它永远不会跑到前台。所有检查脚本都认 `OBSIDIAN_CDP_PORT`，护栏依然生效 —— 只装 `example-vault/` 的
-专用实例恰好是一个匹配。`connect()` 还会**拒绝一个报告 `document.hasFocus() === true` 的窗口**
-—— 这就是把输入风险从约定变成机制 —— 当人有意要看着检查跑时，用 `NS_ALLOW_FOCUSED_WINDOW=1` 覆盖。
+```sh
+node scripts/vault-cdp.mjs state
+npm run check:visual -- --out /tmp/ns-after
+```
 
 ```js
 import { connect, sameArray } from "<repo>/scripts/vault-cdp.mjs";
@@ -208,7 +206,7 @@ Slides 模式里隐藏的界面元素，必须真的渲染为隐藏 —— 这�
 循环或交接会话。它们就是普通的 Markdown 文件，归你所有、可以自由修改。
 
 - **仓库自有的 skill**——`dev-workflow`（[Rule 1](../AGENTS.md) / [Rule 2](../AGENTS.md) / [Rule 4](../AGENTS.md) 的强制
-  工作流）、`herdr-subagent`（Rule 2 所用的 Herdr 窗格/子代理操作手册）、`code-review-herdr`
+  工作流）、`herdr-subagent`（可选的 Herdr 窗格操作手册）、`code-review-herdr`
   （本仓库对 vendored `code-review` 的 fork：两轴方法相同，但每条轴都在自己的 Herdr 窗格里
   运行——Pi 没有原生 subagent 工具，这正是它需要的——报告收齐后两条轴各自的窗格会被关闭，顶层评审窗格则在其 PR 合并后关闭）与
   `vault-cdp-testing`（行为检查在运行中的 App 里遵循的流程，[Rule 3](../AGENTS.md)）。
@@ -216,8 +214,7 @@ Slides 模式里隐藏的界面元素，必须真的渲染为隐藏 —— 这�
 - **随仓库带入的 25 个**——来自 [mattpocock/skills](https://github.com/mattpocock/skills) 的
   `engineering` + `productivity`，即 [aihero.dev/skills](https://www.aihero.dev/skills) 列出的两套。
   实验性的 `in-progress` / `misc` skill 有意不装。vendored 的 `code-review` 保持上游原文
-  （这样 `npx skills update` 仍可刷新它），而 **Rule 2 用的不是它**：真正跑的是
-  `code-review-herdr`。上游有改动时请手工把修复搬进 fork。
+  （这样 `npx skills update` 仍可刷新它），Pi 可选用仓库维护的分支 `code-review-herdr`。上游有改动时请手工把修复搬进 fork。
 - **本仓库点名的 vendored skill**——vendored 集合之外的仓库自有文件（`AGENTS.md`、`docs/`，以及
   四个自研 skill：`dev-workflow`、`herdr-subagent`、`code-review-herdr`、`vault-cdp-testing`）
   指向 `ask-matt`、`code-review`、`domain-modeling`、`grill-with-docs`、`grilling`、`implement`、

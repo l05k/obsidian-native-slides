@@ -1,6 +1,6 @@
 ---
 name: dev-workflow
-description: Mandatory development workflow for this repository — single checkout, one branch at a time, merge latest main before PR, CLI-first, one independent Herdr-subagent code review round before squash-merging code and agent-instruction changes (docs-only PRs are self-checked), reload-based preview loop, and a post-merge cleanup that deletes the merged PR's local branch and closes the review panes it spawned.
+description: Branch, verify, review, merge and clean up Native Slides PRs. Includes releases.
 ---
 
 # Development Workflow (Rules 1, 2 and 4)
@@ -12,7 +12,7 @@ This skill is the full specification of **Rule 1**, of the review loop in **Rule
 - **CLI tools first.** Every step is driven by CLI tools (`git`, `gh`, `npm`).
 - **Single checkout, one branch at a time.** All work happens in the one repository checkout; branches are created/switched with `git switch`. Features are developed **serially** — never parallel. No git worktrees.
 - **No rebase.** Always `merge` the latest `main` into the branch and resolve conflicts explicitly. Never rewrite history with `rebase`.
-- **Independent review, then squash-merge.** A PR is never reviewed by the agent that wrote it: a **separate agent in a Herdr pane** runs [`code-review-herdr`](../code-review-herdr/SKILL.md) over it, for exactly **one round**, after which the authoring agent may squash-merge its own PR once CI is green (step 4). This is the only path to a merge for anything that is not docs-only (step 3a); skipping the loop for a PR that is not docs-only, or merging before CI is green, is not allowed. The fixes are not re-reviewed — step 5's checks and the round's PR comment are what cover them — so keep them tight and scoped. A human may always take over the review instead — if the user asks to hold a PR for human review, hold it.
+- Review the final diff following [step 4](#4-review-and-verify) or the prose self-check in step 3a.
 
 ## Preview loop (no restart, no hot-reload plugin)
 
@@ -97,59 +97,12 @@ Without a review, the author checks its own work and says so:
 
 **If the self-check is not clean, stop.** A claim you cannot verify, a doc that contradicts the code, or a changed file you are unsure is docs means the PR is not ready to merge on its own: ask the user, or run the review loop (step 4) for this PR instead of merging. Merge only when the self-check came back clean.
 
-The exception removes the review, not the human's say: if the user asks to hold a docs PR, hold it. The `/code-review` pointers in the vendored skills ([step 4](#4-review-loop-a-herdr-subagent-runs-code-review-herdr-one-round)) do not apply to a docs-only PR.
+### 4. Review and verify
 
-### 4. Review loop: a Herdr subagent runs `code-review-herdr` (one round)
-
-The authoring agent never reviews its own work. A **round** is one review plus the fixes it produces, and there is exactly **one** of them; after it, the authoring agent merges the PR itself with **squash**. Mechanics: [../herdr-subagent/SKILL.md](../herdr-subagent/SKILL.md) (spawning the pane and driving the agent), [../code-review-herdr/SKILL.md](../code-review-herdr/SKILL.md) (the review itself and its per-axis panes). Three vendored skills still route a `/code-review` step (`ask-matt`, `implement`, `tdd`); in this repository those pointers resolve to `code-review-herdr`, because the vendored skill's parallel sub-agents assume a tool Pi does not have.
-
-**Spec source.** `code-review-herdr` resolves it through `docs/agents/issue-tracker.md`; if that file is ever missing, the reviewer falls back to the PR description and the commit messages and says so in its findings. **Axis panes:** `code-review-herdr` spawns the Standards and Spec axes as two Herdr panes of its own (through `herdr-subagent`) and closes them once their reports are collected. Only outside Herdr, or when pane creation fails, does it run the two axes sequentially and say so — either way the findings stay separate per axis, never merged or re-ranked.
-
-1. **Spawn the reviewer** — sibling pane in the current tab, repository root, no focus change, kind `pi`, synchronous:
-
-   ```sh
-   herdr pane split --current --direction right --cwd "$PWD" --no-focus   # read .result.pane.pane_id
-   herdr agent start review-pr-<n> --kind pi --pane <pane-id>
-   ```
-
-2. **Review round** — prompt it to run the `code-review-herdr` skill over this PR with the `origin/main` merge-base as the fixed point. Require file:line + severity, **blockers separated from nits**, and the full findings written to a Markdown file so you can read them back. Give it a budget larger than the axes': the reviewer waits for both axis panes, each with its own 600 s wait, so its own timeout has to exceed theirs:
-
-   ```sh
-   herdr agent prompt review-pr-<n> "<self-contained review task>" --wait --timeout 1800000
-   ```
-
-3. **Publish the findings** — comment on the PR, labelled `review round 1`:
-
-   ```sh
-   gh pr comment <pr> --body-file <findings>.md
-   ```
-
-4. **Fix in that same subagent** — send the blockers back into the same pane. Never apply the fixes yourself in the main session, and never let two agents write the working tree at once. The subagent edits the tree and reports its diff; **you stay the only git writer** — review that diff, then commit and push it on the same branch:
-
-   ```sh
-   herdr agent prompt review-pr-<n> "Fix the blockers you reported: <list>. Touch nothing else." --wait --timeout 600000
-   git add <files> && git commit -m "fix: address review round 1" && git push
-   ```
-
-5. **Re-verify** — the same checks as step 2 (before opening a PR), plus CI, then comment the round's outcome on the PR:
-
-   ```sh
-   npm run check && npm run test && npm run lint && npm run format:check && npm run build && npm run check:scanner
-   git diff --exit-code -- main.js
-   gh pr checks <pr> --watch
-   ```
-
-   **The six checks are not the whole re-verification when the PR touched behaviour.** A review fix is a change like any other, and the checks above are blind to it: they would pass on a fix that breaks the feature. So when the diff has behaviour that a unit test cannot reach — a drag, a click, a menu action, anything in a running Obsidian — re-run the PR's behavioural checks too, in `example-vault/` over CDP, following [../vault-cdp-testing/SKILL.md](../vault-cdp-testing/SKILL.md). That is not a formality: a review fix in this repository's own history moved a flag-clearing statement below a new early return, and the CDP suite caught the regression (a Mod+click selecting one slide instead of two) while the checks stayed green. Report the behavioural result in the round's PR comment alongside the checks, or say plainly that the change had no behaviour to re-check.
-
-6. **Merge or stop** — merge only once no blocker is open. The `protect-main` ruleset requires a PR, allows **squash only** (linear history), forbids deleting or force-pushing `main`, and requires **no approving review**: for agent-authored PRs the loop plus green CI is the whole gate. Re-check the live rules with `gh api repos/<owner>/<repo>/rulesets` for the ids and `gh api repos/<owner>/<repo>/rulesets/<id>` for the rules, rather than trusting this text. Unless `build` and `scanner` are listed there as required status checks, nothing stops a merge while CI is still running, so waiting for `gh pr checks <pr> --watch` is your job. A repository role is also a bypass actor (`bypass_mode: pull_request`); that is inert while no approving review is required. Plain `--squash` only; then clean up: delete the local branch, sync, and close the review panes you spawned; the remote branch stays for the user ([§5](#5-after-the-pr-is-merged-delete-the-local-branch-sync-close-the-panes)).
-
-   ```sh
-   gh pr merge <pr> --squash
-   ```
-
-   - There is no second round: run **one** review, apply its fixes, and let step 5 plus the round's PR comment stand as the verification. Keep the fixes tight and scoped to the findings.
-   - **A blocker still open after the fixes**: stop, leave the PR open, report the findings to the human. Never merge over an open blocker, and never start another review round to re-litigate it.
-   - Report the round (findings + fixes + verdict) in the final summary and in the PR comment, and keep the reviewer pane open while the PR is open, so it can be inspected; closing it is part of the post-merge cleanup (§5), unless the user asked to keep it.
+1. Inspect the final diff against the merge base with `origin/main`. Prefer a native subagent or human for logic and workflow changes. A focused self-review with regression tests or a dedicated example-vault CDP check is also valid. For Pi inside Herdr, [code-review-herdr](../code-review-herdr/SKILL.md) remains available.
+2. Keep one writer. Fix blockers and repeat affected checks. If a blocker remains, leave the PR open and describe it.
+3. Run `npm run verify` and `gh pr checks <pr> --watch` after pushing. Comment with the review method, findings, fixes, verification and any untested areas.
+4. With green checks and no unresolved blockers, run `gh pr merge <pr> --squash`. Hold when requested. The maintainer merges releases.
 
 ### 5. After the PR is merged: delete the local branch, sync, close the panes
 

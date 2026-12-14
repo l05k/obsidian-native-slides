@@ -19,7 +19,7 @@
  *
  * It drives `example-vault/` through scripts/vault-cdp.mjs (see
  * docs/development.md#driving-the-running-app-over-cdp): the app must be
- * running with `--remote-debugging-port=9222` and that vault open, or another port
+ * running with `--remote-debugging-port=9333` and that vault open, or another port
  * via `OBSIDIAN_CDP_PORT` — the dedicated capture instance uses 9333. It opens the
  * notes it measures, and leaves Slides mode, the theme, the font size, the
  * right split and the open note as it found them. Those writes land in the vault's

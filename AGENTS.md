@@ -8,18 +8,13 @@ Every change follows **branch → PR → CI → review → merge → cleanup**, 
 
 Procedure: [dev-workflow](.agents/skills/dev-workflow/SKILL.md)
 
-## Rule 2 — Code and agent-instruction PRs are reviewed by a Herdr subagent, then merged (one round)
+## Rule 2 — Review and verify before merging
 
-An agent never reviews its own work. For a code or agent-instruction PR, a **round** is one review plus the fixes it produces; there is exactly one. After it, with CI green and the local checks passing, the authoring agent squash-merges its own PR. A human may take over the review at any time: if the user asks to hold a PR, hold it.
-
-- **Review**: spawn a Herdr pane (agent kind `pi`) that runs [`code-review-herdr`](.agents/skills/code-review-herdr/SKILL.md) over the PR, fixed at the `origin/main` merge-base. Not the vendored `code-review`: Pi has no native sub-agent tool. Findings carry file:line and severity, with blockers apart from nits.
-- **Publish and fix**: post the findings as a PR comment labelled `review round 1`. Blockers are fixed in the same subagent, never in the main session, and never by two agents writing the tree at once. The orchestrating agent is the only git writer.
-- **Verify, then merge**: re-run `npm run check` / `test` / `lint` / `format:check` / `build` / `check:scanner`, `git diff --exit-code -- main.js`, and `gh pr checks <pr> --watch`. Comment the outcome, then `gh pr merge <pr> --squash`.
-- **Open blocker after the fixes**: stop, leave the PR open, hand it to the human. Never merge over a blocker and never start a second round.
-
-**Docs-only PRs skip the review.** A PR whose diff is only prose documentation (the list is in [dev-workflow §3a](.agents/skills/dev-workflow/SKILL.md#3a-docs-only-prs-skip-the-review)) has no review round: the author self-checks it and says so in a PR comment. One file outside that list — `AGENTS.md`, `.agents/skills/` and `docs/agents/` included — puts the whole PR under this rule.
-
-Mechanics: [dev-workflow §4](.agents/skills/dev-workflow/SKILL.md#4-review-loop-a-herdr-subagent-runs-code-review-herdr-one-round) and [herdr-subagent](.agents/skills/herdr-subagent/SKILL.md). The merge gate (what the `protect-main` ruleset enforces and what it leaves to you) is in [dev-workflow §4, step 6](.agents/skills/dev-workflow/SKILL.md#4-review-loop-a-herdr-subagent-runs-code-review-herdr-one-round).
+Follow [dev-workflow §4](.agents/skills/dev-workflow/SKILL.md#4-review-and-verify).
+Choose a reviewer or a targeted check that covers the change. Herdr is optional.
+Record the evidence, resolve blockers and wait for green CI before squash-merging.
+Respect a request to hold. Release PRs stay with the maintainer.
+[Prose-only PRs](.agents/skills/dev-workflow/SKILL.md#3a-docs-only-prs-skip-the-review) use the documentation self-check.
 
 ### Cleanup after a merge: local is the agent's, remote is the user's
 
@@ -42,7 +37,7 @@ Procedure: [vault-cdp-testing](.agents/skills/vault-cdp-testing/SKILL.md). Mecha
 
 ## Rule 4 — Releases: the maintainer merges, the agent tags
 
-A release is a Rule 1 PR that bumps the version, plus one step only the agent performs: **tagging**. The release PR is the one PR type the agent does not self-merge: Rule 2's review runs, but the maintainer merges.
+A release is a Rule 1 PR that bumps the version, plus one step only the agent performs: **tagging**. The release PR is the one PR type the agent does not self-merge: Rule 2 applies, but the maintainer merges.
 
 - Tag `main`'s commit, never the release branch tip. Sync `main` first and check `git rev-parse <version>^{commit}` equals `git rev-parse main`.
 - Creating and re-pointing a tag is the agent's. Deleting one is the user's.
