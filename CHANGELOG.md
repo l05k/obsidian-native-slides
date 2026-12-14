@@ -16,6 +16,12 @@ The 1.1.1 and 1.1.2 sections were condensed when these rules were adopted; the G
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-14
+
+### Changed
+
+- Simplified slide title spacing and nested list indentation while preserving the existing layout.
+
 ## [1.1.2] - 2026-09-28
 
 ### Fixed

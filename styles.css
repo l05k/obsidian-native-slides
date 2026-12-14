@@ -604,7 +604,9 @@ body.native-slides-mode
   /* Load-bearing: Obsidian's layout writes the editor's own padding inline on
      this element (measured `padding-bottom: 421px`), so only `!important`
      beats it. */
-  padding: var(--ns-pad-y, 0.5em) var(--ns-pad-x, 1em) !important;
+  --ns-card-top: var(--ns-pad-y, 0.5em);
+
+  padding: var(--ns-card-top) var(--ns-pad-x, 1em) var(--ns-pad-y, 0.5em) !important;
   background-color: var(--ns-card-bg, var(--background-primary));
   border: var(--ns-card-border, none);
   border-radius: var(--ns-card-radius, var(--radius-s));
@@ -654,15 +656,11 @@ body.native-slides-mode
   .markdown-source-view.mod-cm6.is-live-preview
   .cm-content[data-slides-title-native] {
   position: relative;
-  /* The one declaration here that must stay `!important`: the `.cm-content`
-     rule above pins the card's padding with a `padding` shorthand that is
-     itself `!important`, and importance beats specificity — without this the
-     shorthand's `padding-top` wins and the reserved title space collapses
-     (measured: 64.73px → 11.5px). */
-  padding-top: calc(
+
+  --ns-card-top: calc(
     var(--ns-pad-y, 0.5em) + var(--ns-title-spacing, var(--p-spacing, 1rem)) +
       var(--h1-line-height, 1.3) * var(--h1-size, 2em) + var(--ns-title-rule-h, 0px)
-  ) !important;
+  );
 }
 body.native-slides-mode
   .workspace-leaf.mod-active
@@ -885,9 +883,7 @@ body.native-slides-mode
 body.native-slides-mode
   .workspace-leaf.mod-active
   .markdown-source-view.mod-cm6.is-live-preview
-  .cm-line.HyperMD-list-line-3:has(+ .cm-line:not(.HyperMD-list-line-4)):not(
-    :has(+ .cm-line.HyperMD-list-line-3)
-  ),
+  .cm-line.HyperMD-list-line-3:has(+ .cm-line:not(.HyperMD-list-line-3, .HyperMD-list-line-4)),
 body.native-slides-mode
   .workspace-leaf.mod-active
   .markdown-source-view.mod-cm6.is-live-preview
@@ -903,33 +899,24 @@ body.native-slides-mode
 /* List geometry: pin every level to the wiki's measured text offsets
    (35 / 55.4 / 75.8 / … px from the card edge, −16.8px content offset).
    !important beats the inline styles Obsidian's layout writes. */
-body.native-slides-mode
-  .workspace-leaf.mod-active
-  .markdown-source-view.mod-cm6.is-live-preview
-  .HyperMD-list-line-1 {
-  padding-inline-start: 1.1375em !important;
-  text-indent: -1.1375em !important;
+body.native-slides-mode .HyperMD-list-line-1 {
+  --ns-list-offset: 1.1375em;
+}
+body.native-slides-mode .HyperMD-list-line-2 {
+  --ns-list-offset: 2.4125em;
+}
+body.native-slides-mode .HyperMD-list-line-3 {
+  --ns-list-offset: 3.6875em;
+}
+body.native-slides-mode .HyperMD-list-line-4 {
+  --ns-list-offset: 4.9625em;
 }
 body.native-slides-mode
   .workspace-leaf.mod-active
   .markdown-source-view.mod-cm6.is-live-preview
-  .HyperMD-list-line-2 {
-  padding-inline-start: 2.4125em !important;
-  text-indent: -2.4125em !important;
-}
-body.native-slides-mode
-  .workspace-leaf.mod-active
-  .markdown-source-view.mod-cm6.is-live-preview
-  .HyperMD-list-line-3 {
-  padding-inline-start: 3.6875em !important;
-  text-indent: -3.6875em !important;
-}
-body.native-slides-mode
-  .workspace-leaf.mod-active
-  .markdown-source-view.mod-cm6.is-live-preview
-  .HyperMD-list-line-4 {
-  padding-inline-start: 4.9625em !important;
-  text-indent: -4.9625em !important;
+  :is(.HyperMD-list-line-1, .HyperMD-list-line-2, .HyperMD-list-line-3, .HyperMD-list-line-4) {
+  padding-inline-start: var(--ns-list-offset) !important;
+  text-indent: calc(-1 * var(--ns-list-offset)) !important;
 }
 body.native-slides-mode
   .workspace-leaf.mod-active

@@ -45,8 +45,8 @@ CI runs the same set and also fails if the committed `main.js` differs from a fr
 **Who reviews and merges:**
 
 - **Human contributions**: a maintainer reviews and merges. Please do not merge your own PR.
-- **Agent-authored PRs** follow [Rule 2](AGENTS.md). A human, subagent or focused self-review with test evidence can cover the change. Herdr is optional. The author squash-merges after checks pass, except for releases or a requested hold.
-- **Release PRs**: always merged by the maintainer ([Rule 4](AGENTS.md)).
+- **Agent-authored PRs** follow [Rule 2](AGENTS.md). A human, subagent or focused self-review with test evidence can cover the change. Herdr is optional. The author squash-merges after checks pass, unless asked to hold.
+- **Agent-managed releases** follow [Rule 4](AGENTS.md). Once a release is requested, the agent reviews, verifies, squash-merges, tags and checks the published artifacts.
 
 Squash is the only merge method the repository allows.
 

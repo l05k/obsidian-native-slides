@@ -56,18 +56,7 @@ npm run check:scanner:css  # stylelint-config-obsidianmd over styles.css
   two of the nine are formatting Prettier owns). And `plugin/no-unsupported-browser-features` is
   pinned to `electron >= 30` — the scanner targets Obsidian 1.6.5 (its own baseline, the version the
   scorecard names), which ships Electron 30 — so it reports `css-text-indent` on the list geometry.
-- **The `--max-warnings 24` baseline** in `check:scanner:css` is not a target: it is 14
-  `!important` (#133) + 6 `:has` (#135) + 4 `text-indent` (#134), the three tracked follow-ups. The 14
-  are not one story, which is why "it fights an inline style Obsidian writes" is the wrong split: 9
-  fight inline styles Obsidian writes (the card's `padding`, the eight list offsets), 1 has to outrank
-  this file's own `!important` (the card-title `padding-top`), 1 hides the pointer (`cursor`), and 3
-  only bind under a theme — the `.cm-line` `width`/`margin-right` pair (measured load-bearing under
-  Minimal, a no-op under Obsidian's own theme and Blue Topaz) and the title's `margin-inline`, whose
-  competing rule is Minimal's `margin-inline: var(--content-margin) !important`. **A computed-style
-  probe on one theme therefore reports the last group as removable**, so run
-  `npm run check:style-snapshot` against both installed themes before believing it. A new warning
-  pushes the count over the baseline and fails CI. **Lower the number in the same PR that closes one
-  of those issues.**
+- **CSS warning budget**: `--max-warnings 13` covers seven `!important` overrides for inline styles, theme rules and cursor hiding (#133), five `:has()` selectors for adjacent line spacing (#135), and one compatibility warning for hanging list indentation (#134). Compare computed styles under Minimal and Blue Topaz before removing theme overrides.
 - **`.github/workflows/ci.yml`** runs both passes as its own `scanner` job, so a regression is
   caught on the pull request instead of on the plugin's store page. It is deliberately _not_ part of
   `npm run lint` — the two rule sets are tuned separately, and the scanner's set is not ours to
