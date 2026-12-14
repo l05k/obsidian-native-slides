@@ -94,6 +94,8 @@ npm run dev        # 监听 main.ts，变更时自动重建 main.js
 先停止开发构建监听，命令会重建发布版 `main.js`。首次运行下载并校验 Obsidian 1.14.5，
 安装包缓存在 `.npm-cache/ui/`。日常的 `npm run verify` 不依赖 Docker。
 
+首次运行还会下载并校验固定版本的 Minimal、Blue Topaz 样式和中文测试用的 Noto Sans SC 字体子集。隔离测试会在默认样式和两套主题下分别检查宽窄分栏，验证翻页命令、输入法组合事件、移出与重排。
+
 `scripts/run-ui.mjs` 构建本地测试镜像，启动断网容器。容器不挂载宿主目录，也不对外开放调试端口。
 `scripts/test-ui.mjs` 在 Xvfb 虚拟屏幕上打开示例库副本，只对这个一次性配置自动确认信任。
 镜像内仅安装当前项目的第三方插件。运行结束删除容器，终端会打印临时截图目录。

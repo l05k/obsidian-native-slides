@@ -38,8 +38,6 @@ export interface NativeSlidesSettings {
   barProperties: string;
   /** JSON array of column width percentages for bar properties (draggable dividers) */
   barPropertyWidths: string;
-  /** Ask for confirmation before deleting slides from the panel (default on) */
-  confirmDeleteSlides: boolean;
   /**
    * Block image embeds as centered card blocks (default on). When off,
    * images keep Obsidian's native inline flow — text flows around/beside
@@ -60,7 +58,6 @@ export const DEFAULT_SETTINGS: NativeSlidesSettings = {
   slidesTheme: "jyy",
   barProperties: "",
   barPropertyWidths: "",
-  confirmDeleteSlides: true,
   imageLayout: true,
 };
 

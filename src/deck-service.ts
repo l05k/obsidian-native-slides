@@ -9,6 +9,7 @@ import { computeDeck, extractLinks, extractRawLinks, type DeckInfo } from "./dec
 import { pickLandingPath, planDeleteSlides } from "./deleteSlides";
 import { frontmatterOf } from "./mode";
 import type { MovePlan } from "./move";
+import { validateChain, applyChanges } from "./rewire";
 import { DECK_KEY } from "./types";
 
 /** Result of a Delete slides run */
@@ -80,17 +81,16 @@ export class DeckService {
     return names.filter((name) => !this.app.metadataCache.getFirstLinkpathDest(name, file.path));
   }
 
-  /**
-   * Plan a "Create Next Slide" run for the active note. Deck slides
-   * insert/append after the current note. (Plain notes are routed to
-   * planCreateNew by the command — this core still handles them as
-   * "no usable next link → append".)
-   */
-  planCreateNext(file: TFile): CreateNextResult | null {
-    const fm = frontmatterOf(this.app, file);
-    const raw = fm ? extractRawLinks(fm[DECK_KEY]) : [];
-    const existingNames = new Set(this.app.vault.getMarkdownFiles().map((f) => f.basename));
-    return plan({ currentName: file.basename, currentLinks: raw, existingNames });
+  /** Do not accidentally repair another deck by creating its missing target. */
+  private reservedNames() {
+    const names = new Set<string>();
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      names.add(file.basename.toLowerCase());
+      for (const name of extractLinks(frontmatterOf(this.app, file)?.[DECK_KEY], Infinity)) {
+        names.add(name.split("/").pop()!.replace(/\.md$/i, "").toLowerCase());
+      }
+    }
+    return names;
   }
 
   /**
@@ -98,13 +98,19 @@ export class DeckService {
    * same folder as the active note, which itself stays untouched.
    */
   planCreateNew(): CreateNextResult {
-    const existingNames = new Set(this.app.vault.getMarkdownFiles().map((f) => f.basename));
+    const existingNames = this.reservedNames();
     return planNew({ existingNames });
   }
 
   /** Apply a Create Next Slide plan; open=false keeps the current note in the editor */
-  async executeCreateNext(file: TFile, plan: CreateNextResult, open = true): Promise<void> {
-    await this.applyPlan(file, plan, dirPrefix(file.parent?.path), open);
+  async executeCreateNext(file: TFile, open = true): Promise<void> {
+    const currentLinks = extractRawLinks(frontmatterOf(this.app, file)?.[DECK_KEY]);
+    const insertion = plan({
+      currentName: file.basename,
+      currentLinks,
+      existingNames: this.reservedNames(),
+    });
+    await this.applyPlan(file, insertion, dirPrefix(file.parent?.path), open);
   }
 
   /**
@@ -131,9 +137,7 @@ export class DeckService {
    */
   async makeFirstSlide(file: TFile): Promise<boolean> {
     if (planFirst({ alreadyDeck: this.isMember(file) }) === null) return false;
-    await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-      fm[DECK_KEY] = [];
-    });
+    if (!(await this.edit(() => this.write(file.path, undefined, [])))) return false;
     // Obsidian indexes a saved file asynchronously; the command's auto-enter
     // reads the cache, so hand back only once the new `deck` is visible.
     await this.waitForCachedDeck(file);
@@ -167,117 +171,142 @@ export class DeckService {
     return fm !== null && DECK_KEY in fm;
   }
 
-  /** Apply a plan: create the note, rewire `deck` properties, optionally open it */
+  private busy = false;
+
+  private async edit(action: () => Promise<void>): Promise<boolean> {
+    if (this.busy) {
+      new Notice("Native slides: another deck edit is running");
+      return false;
+    }
+    this.busy = true;
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      new Notice("Native slides: " + String(error), 10000);
+      return false;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private snapshot(chain: string[]) {
+    const files = this.app.vault.getMarkdownFiles();
+    const values = new Map(files.map((f) => [f.path, frontmatterOf(this.app, f)?.[DECK_KEY]]));
+    const link = validateChain(
+      chain,
+      values,
+      (name, path) => this.app.metadataCache.getFirstLinkpathDest(name, path)?.path,
+    );
+    return { values, link };
+  }
+
+  private async write(path: string, expected: unknown, value: unknown) {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile)) throw Error("Missing note: " + path);
+    try {
+      await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+        if (JSON.stringify(fm[DECK_KEY]) !== JSON.stringify(expected)) throw Error("Deck changed");
+        if (value === undefined) delete fm[DECK_KEY];
+        else fm[DECK_KEY] = value;
+      });
+    } catch (error) {
+      throw Error(path + ": " + String(error), { cause: error });
+    }
+  }
+
   private async applyPlan(
     file: TFile | null,
     plan: CreateNextResult,
     dir: string,
     open = true,
   ): Promise<void> {
-    const newPath = `${dir}${plan.newName}.md`;
-    const frontmatter = plan.newDeckLinks.map((link) => JSON.stringify(link)).join(", ");
-    const content = `---\ndeck: [${frontmatter}]\n---\n`;
-
-    let newFile: TFile;
-    try {
-      newFile = await this.app.vault.create(newPath, content);
-    } catch (error) {
-      new Notice(`Native slides: could not create "${plan.newName}.md" (${String(error)})`);
-      return;
-    }
-
-    // Rewire the current note's `deck` (keeps all other properties intact)
-    for (const rewrite of plan.rewrites) {
-      if (!file || rewrite.name !== file.basename) continue; // in practice always the current note
-      await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-        fm[DECK_KEY] = rewrite.deck;
-      });
-    }
-
-    if (!open) return;
-
-    // Open the new note in the current pane, edit mode (Live Preview)
-    const leaf = this.app.workspace.getLeaf(false);
-    await leaf.openFile(newFile, { state: { mode: "source" } });
+    await this.edit(async () => {
+      const path = dir + plan.newName + ".md";
+      const before = file
+        ? this.snapshot(this.compute(file)?.chain ?? []).values.get(file.path)
+        : undefined;
+      if (
+        file &&
+        (this.app.vault.getAbstractFileByPath(file.path) !== file ||
+          this.app.vault
+            .getMarkdownFiles()
+            .some((f) => f.basename.toLowerCase() === plan.newName.toLowerCase()))
+      )
+        throw Error("Unsafe insertion: " + path);
+      if (file && /[#[\]|]/.test(plan.newName)) throw Error("Unsafe link: " + path);
+      const created = await this.app.vault.create(path, "---\ndeck: []\n---\n");
+      if (file) {
+        try {
+          const { link } = this.snapshot([path]);
+          const changes = new Map<string, unknown>();
+          if (plan.newDeckLinks.length) changes.set(path, plan.newDeckLinks);
+          changes.set(file.path, link(path, file.path));
+          await applyChanges(
+            changes,
+            new Map<string, unknown>([
+              [path, []],
+              [file.path, before],
+            ]),
+            (...args) => this.write(...args),
+          );
+        } catch (error) {
+          throw Error(String(error) + "; new note retained: " + path, { cause: error });
+        }
+      }
+      if (open)
+        await this.app.workspace.getLeaf(false).openFile(created, { state: { mode: "source" } });
+    });
   }
 
-  /**
-   * Apply a move plan: rewrite the `deck` property of every slide whose
-   * next link changed, in new chain order, as bare `[[basename]]` links (the
-   * form createNext and deleteSlides write). Only the notes the plan names are
-   * touched — the rest of the deck keeps its frontmatter untouched.
-   *
-   * Stops at the first failed write and returns false: the remaining notes
-   * keep their old links, which the caller shows by re-rendering from the live
-   * chain. A rewrite whose source or target note has vanished aborts the same
-   * way — writing `deck: []` for a target that is gone would silently truncate
-   * the chain. Returns true when every rewrite was applied.
-   */
-  async executeMove(plan: MovePlan): Promise<boolean> {
-    for (const rewrite of plan.rewrites) {
-      const file = this.app.vault.getAbstractFileByPath(rewrite.path);
-      if (!(file instanceof TFile)) {
-        new Notice(`Native slides: could not move slides — "${rewrite.path}" is gone`);
-        return false;
-      }
-      const nextPath = rewrite.nextPath;
-      const next = nextPath ? this.app.vault.getAbstractFileByPath(nextPath) : null;
-      if (nextPath !== null && !(next instanceof TFile)) {
-        new Notice(
-          `Native slides: could not move slides — "${nextPath}" is gone (needed by "${file.basename}")`,
-        );
-        return false;
-      }
-      try {
-        await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-          fm[DECK_KEY] = next instanceof TFile ? [`[[${next.basename}]]`] : [];
-        });
-      } catch (error) {
-        new Notice(
-          `Native slides: could not move slides — writing "${file.basename}" failed (${String(error)})`,
-        );
-        return false;
-      }
+  private async rewire(
+    chain: string[],
+    rewrites: MovePlan["rewrites"],
+    detach = new Set<string>(),
+  ) {
+    const { values, link } = this.snapshot(chain);
+    const changes = new Map<string, unknown>();
+    for (const { path, nextPath } of rewrites) changes.set(path, link(nextPath, path));
+    for (const path of detach) {
+      if (!chain.includes(path)) throw Error("Not in this deck: " + path);
+      if (values.get(path) !== undefined) changes.set(path, undefined);
     }
-    return true;
+    await applyChanges(changes, values, (...args) => this.write(...args));
   }
 
-  /**
-   * Delete slides out of an ordered deck chain: splice the chain around
-   * every deleted run (the predecessor's `deck` takes over the run's first
-   * survivor), then move each deleted note to the trash. `focusPath` is the
-   * note the editor currently shows — when it is among the deleted, the
-   * result names the nearest surviving neighbour to open instead.
-   */
+  executeMove(plan: MovePlan, chain: string[]): Promise<boolean> {
+    return this.edit(() => this.rewire(chain, plan.rewrites));
+  }
+
   async executeDeleteSlides(
     chain: string[],
-    deletePaths: ReadonlySet<string>,
+    paths: Set<string>,
     focusPath: string | null,
-  ): Promise<DeleteSlidesResult> {
-    const rewrites = planDeleteSlides(chain, deletePaths);
-
-    for (const rewrite of rewrites) {
-      const f = this.app.vault.getAbstractFileByPath(rewrite.path);
-      if (!(f instanceof TFile)) continue;
-      const next = rewrite.nextPath ? this.app.vault.getAbstractFileByPath(rewrite.nextPath) : null;
-      await this.app.fileManager.processFrontMatter(f, (fm: Record<string, unknown>) => {
-        fm[DECK_KEY] = next instanceof TFile ? [`[[${next.basename}]]`] : [];
-      });
-    }
-
+    trash: boolean,
+  ): Promise<DeleteSlidesResult | null> {
     const trashed: string[] = [];
-    for (const path of deletePaths) {
-      const f = this.app.vault.getAbstractFileByPath(path);
-      if (!(f instanceof TFile)) continue;
-      try {
-        await this.app.fileManager.trashFile(f);
-        trashed.push(path);
-      } catch (error) {
-        new Notice(`Native slides: could not delete "${f.basename}" (${String(error)})`);
+    const ok = await this.edit(async () => {
+      const files = [...paths].map((path) => this.app.vault.getAbstractFileByPath(path));
+      await this.rewire(chain, planDeleteSlides(chain, paths), paths);
+      if (!trash) return;
+      for (const file of files) {
+        if (
+          !(file instanceof TFile) ||
+          !paths.has(file.path) ||
+          this.app.vault.getAbstractFileByPath(file.path) !== file
+        )
+          throw Error("Note changed after removal; check " + [...paths].join(", "));
+        try {
+          await this.app.fileManager.trashFile(file);
+          trashed.push(file.path);
+        } catch (error) {
+          throw Error("Removed from deck but could not trash " + file.path + ": " + String(error), {
+            cause: error,
+          });
+        }
       }
-    }
-
-    return { trashed, landingPath: pickLandingPath(chain, deletePaths, focusPath) };
+    });
+    return ok ? { trashed, landingPath: pickLandingPath(chain, paths, focusPath) } : null;
   }
 }
 

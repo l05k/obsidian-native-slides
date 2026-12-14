@@ -1,7 +1,8 @@
 // Runs only inside the disposable Xvfb container. Its filesystem contains a
 // fresh example-vault with exactly one community plugin.
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { connect, freezeAnimations, sleep } from "./vault-cdp.mjs";
 
@@ -76,6 +77,122 @@ async function ready() {
 }
 
 await ready();
+
+const cdp = await connect();
+try {
+  await cdp.open("Welcome");
+  const check = () =>
+    cdp.eval('app.commands.commands["native-slides:ns-next"].checkCallback(true)');
+  assert.equal(await check(), false);
+  const toggle = async () => {
+    await cdp.eval('app.plugins.plugins["native-slides"].toggleSlides()');
+    await sleep(450);
+  };
+  await toggle();
+  assert.equal(await check(), true);
+  await cdp.eval('document.dispatchEvent(new CompositionEvent("compositionstart"))');
+  assert.equal(await check(), false);
+  await cdp.eval('document.dispatchEvent(new CompositionEvent("compositionend"))');
+  assert.equal(await check(), true);
+  await toggle();
+  await cdp.eval(`(async()=>{
+ const file=await app.vault.create("Safety.md",'---\\ndeck: ["[[Safety B]]"]\\ntitle: Compatibility\\n---\\n# 中文 Markdown\\n- item\\n  - nested\\n\\n$x^2$\\n\\n| A | B |\\n|---|---|\\n| 1 | 2 |\\n\\n![[demo-image.png|80]]\\n');
+ await app.vault.create("Safety B.md",'---\\ndeck: ["[[Safety C]]"]\\nkeep: true\\n---\\nBody');
+ await app.vault.create("Safety C.md",'---\\ndeck: []\\n---');
+ return file.path;
+ })()`);
+  await cdp.open("Safety");
+  await toggle();
+  await cdp.eval(`(async()=>{
+ const original=app.workspace.activeLeaf;
+ const split=app.workspace.getLeaf("split","vertical");
+ await split.openFile(app.vault.getAbstractFileByPath("Welcome.md"),{active:false});
+ app.workspace.setActiveLeaf(original,{focus:true});
+ return true;
+ })()`);
+  for (const theme of ["default", "kepano", "PKM-er"]) {
+    const css = theme === "default" ? "" : readFileSync("/tmp/" + theme + "-theme.css", "utf8");
+    await cdp.eval(
+      `(()=>{document.querySelector("#test-theme")?.remove();const style=document.createElement("style");style.id="test-theme";style.textContent=${JSON.stringify(css)};document.head.append(style);return true})()`,
+    );
+    for (const width of [1440, 760]) {
+      await cdp.assertVault();
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width,
+        height: 1000,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await sleep(500);
+      const metrics = await cdp.eval(`(()=>{
+ const root=document.querySelector(".workspace-leaf.mod-active .cm-scroller");
+ const card=root.querySelector(".cm-content").getBoundingClientRect();
+ const pane=root.getBoundingClientRect();
+ const body=root.querySelector(".cm-content");
+ return [card.width,card.height,card.left-pane.left,pane.right-card.right,body.dataset.slidesTitle,body.innerText.includes("nested")];
+ })()`);
+      console.log(theme, width, metrics);
+      const [w, h, l, r, title, nested] = metrics;
+      assert.ok(
+        w > 200 &&
+          h > 100 &&
+          l >= -1 &&
+          r >= -1 &&
+          Math.abs(l - r) < 24 &&
+          title === "Compatibility" &&
+          nested,
+      );
+      const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });
+      writeFileSync("/tmp/shots/" + theme + width + ".png", Buffer.from(data, "base64"));
+    }
+  }
+  await cdp.eval(
+    'app.workspace.getLeavesOfType("markdown").find(l=>l.view.file?.path==="Welcome.md").detach()',
+  );
+  await cdp.send("Emulation.clearDeviceMetricsOverride");
+  await cdp.eval('document.querySelector("#test-theme").remove()');
+  await toggle();
+  assert.equal(await check(), false);
+  const result = await cdp.eval(`(async()=>{
+ const service=app.plugins.plugins["native-slides"].deckService;
+ const a=app.workspace.getActiveFile();
+ const b=app.vault.getAbstractFileByPath("Safety B.md");
+ const result=await service.executeDeleteSlides(service.compute(a).chain,new Set([b.path]),a.path,false);
+ return [!!result,await app.vault.read(a),await app.vault.read(b)];
+ })()`);
+  assert.equal(result[0], true);
+  assert.match(result[1], /Safety C/);
+  assert.doesNotMatch(result[2], /deck:/);
+  assert.match(result[2], /keep: true/);
+  assert.match(result[2], /Body/);
+  await sleep(500);
+  const moved = await cdp.eval(`(async()=>{
+ const service=app.plugins.plugins["native-slides"].deckService;
+ const a=app.workspace.getActiveFile();
+ const chain=service.compute(a).chain;
+ if(chain.join()!=="Safety.md,Safety C.md")return false;
+ return service.executeMove({chain:[chain[1],chain[0]],rewrites:[{path:chain[1],nextPath:chain[0]},{path:chain[0],nextPath:null}]},chain);
+ })()`);
+  assert.equal(moved, true);
+  await sleep(500);
+  assert.deepEqual(
+    await cdp.eval(
+      'app.plugins.plugins["native-slides"].deckService.compute(app.workspace.getActiveFile()).chain',
+    ),
+    ["Safety C.md", "Safety.md"],
+  );
+  const inserted = await cdp.eval(`(async()=>{
+ const service=app.plugins.plugins["native-slides"].deckService;
+ const c=app.vault.getAbstractFileByPath("Safety C.md");
+ await service.executeCreateNext(c,false);
+ return [await app.vault.read(c),await app.vault.read(app.vault.getAbstractFileByPath("Safety C-next.md"))];
+ })()`);
+  assert.match(inserted[0], /Safety C-next/);
+  assert.match(inserted[1], /\[\[Safety\]\]/);
+  await cdp.open("Welcome");
+} finally {
+  cdp.ws.close();
+}
 
 process.argv.push("--out", "/tmp/shots");
 await import("./check-slides-chrome.mjs");

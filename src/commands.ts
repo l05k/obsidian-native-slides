@@ -38,32 +38,29 @@ export function registerCommands(plugin: NativeSlidesPlugin): void {
       return true;
     },
   });
-  // Previous / next page — deck navigation (entering Slides mode as
-  // needed). checkCallback keeps them out of the palette on non-deck notes,
-  // where they have nothing to flip; their default hotkeys then no longer
-  // shadow the editor's select-to-line shortcuts on plain notes either.
-  plugin.addCommand({
-    id: "ns-prev",
-    name: "Previous page",
-    hotkeys: [{ modifiers: ["Mod", "Shift"], key: "ArrowLeft" }],
-    checkCallback: (checking) => {
-      const file = plugin.app.workspace.getActiveFile();
-      if (!file || !plugin.deckService.isMember(file)) return false;
-      if (!checking) void plugin.navigate("prev");
-      return true;
-    },
+  let composing = false;
+  plugin.registerDomEvent(document, "compositionstart", () => {
+    composing = true;
   });
-  plugin.addCommand({
-    id: "ns-next",
-    name: "Next page",
-    hotkeys: [{ modifiers: ["Mod", "Shift"], key: "ArrowRight" }],
-    checkCallback: (checking) => {
-      const file = plugin.app.workspace.getActiveFile();
-      if (!file || !plugin.deckService.isMember(file)) return false;
-      if (!checking) void plugin.navigate("next");
-      return true;
-    },
+  plugin.registerDomEvent(document, "compositionend", () => {
+    composing = false;
   });
+  for (const [dir, name, key] of [
+    ["prev", "Previous page", "ArrowLeft"],
+    ["next", "Next page", "ArrowRight"],
+  ] as const) {
+    plugin.addCommand({
+      id: "ns-" + dir,
+      name,
+      hotkeys: [{ modifiers: ["Mod", "Shift"], key }],
+      checkCallback: (checking) => {
+        if (!activeDocument.body.classList.contains("native-slides-mode") || composing)
+          return false;
+        if (!checking) void plugin.navigate(dir);
+        return true;
+      },
+    });
+  }
   // Create Next Slide — new slide after the current one (deck notes only)
   plugin.addCommand({
     id: "ns-create-next",
@@ -74,9 +71,7 @@ export function registerCommands(plugin: NativeSlidesPlugin): void {
     checkCallback: (checking) => {
       const file = plugin.app.workspace.getActiveFile();
       if (!file || !plugin.deckService.isMember(file)) return false;
-      const plan = plugin.deckService.planCreateNext(file);
-      if (!plan) return false;
-      if (!checking) void plugin.deckService.executeCreateNext(file, plan);
+      if (!checking) void plugin.deckService.executeCreateNext(file);
       return true;
     },
   });

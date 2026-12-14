@@ -36,12 +36,12 @@ Slides 模式是对一张幻灯片的沉浸式、可编辑的卡片视图（"一
 Slides 模式底部的栏显示已配置的属性、◀ ▶ 按钮与页号。
 
 - **Bar properties**（设置 → Bar properties）：逗号分隔的列表，如 `series, level, date`。每个值占一个等宽列，列之间的分隔条可拖拽调整宽度（宽度会保存）。留空表示没有属性列，缺失的属性会被静默跳过。属性列的排版与页号一致（都随 slides 栏高度缩放）；属性列为灰色弱化显示，页号保持醒目。
-- **翻页**：用 ◀ ▶，或用 **Previous page** / **Next page**（`Mod+Shift+←/→`，可在 设置 → 快捷键 中重新绑定）。在原生模式下按下会先进入 Slides 模式。两个箭头始终显示，无法移动的那一个为浅灰色禁用态。页号默认隐藏，需在设置中选择 **Page number style**。
+- **翻页**：用 ◀ ▶，或用 **Previous page** / **Next page**（`Mod+Shift+←/→`，可在 设置 → 快捷键 中重新绑定）。快捷键仅在放映时生效。两个箭头始终显示，无法移动的那一个为浅灰色禁用态。页号默认隐藏，需在设置中选择 **Page number style**。
 - **断链**：`deck` 链接指向不存在的笔记时，slides 栏显示 ⚠ 警告标签。
 
 ## 创建幻灯片
 
-- **Create next slide**（仅 deck 笔记，`Mod+Shift+N`）：在当前笔记之后创建新幻灯片，命名为 `<当前名>-next`（重名自动追加 `-2`、`-3`），自动改写 `deck` 链接并打开新笔记。若当前笔记的 `deck` 链接指向不存在的笔记，则直接创建那个声明的笔记，同时消除 ⚠ 警告。
+- **Create next slide**（仅 deck 笔记，`Mod+Shift+N`）：在当前笔记之后创建新幻灯片，命名为 `<当前名>-next`（重名自动追加 `-2`、`-3`），自动改写 `deck` 链接并打开新笔记。
 - **Create new slide**（不属于任何 deck 的笔记）：开启一套全新 deck。新建一个笔记（`untitled-slides`，重名自动追加序号）作为第一页，frontmatter 为 `deck: []`，执行命令时所在的笔记保持原样。空白标签页也能用。之后用 Create next slide 继续加页。
 - **Initialize slides with this note**（不属于任何 deck 的笔记）：把当前笔记提升为一套新 deck 的第一页。内容、标题与位置原样保留，仅在 frontmatter 写入 `deck: []`，随后自动进入 Slides 模式。适合先写长文、再想演示的场景。
 
@@ -65,7 +65,6 @@ Slides 模式底部的栏显示已配置的属性、◀ ▶ 按钮与页号。
 - **Escape exits slides mode**（默认开）：按 Escape 退出 Slides 模式，回到进入前的视图。
 - **Slides title**（默认空）：作为卡片标题显示的 frontmatter 属性，或 `filename`；留空则不显示标题。
 - **Bar properties**（默认空）：slides 栏显示的逗号分隔属性列表，见上文。
-- **Confirm slide deletion**（默认开）：从 Slides 面板删除幻灯片前先确认；见下文 Slides 面板。
 - **Navigation hotkeys**（说明项）：上一页/下一页的默认快捷键，可在 设置 → 快捷键 中重新绑定。
 
 Obsidian 1.13.0 及以上，各项设置都可被设置搜索索引。
@@ -75,7 +74,7 @@ Obsidian 1.13.0 及以上，各项设置都可被设置搜索索引。
 | 命令                             | 默认快捷键                    | 出现位置                           |
 | -------------------------------- | ----------------------------- | ---------------------------------- |
 | Toggle slides mode               | `Mod+Shift+E`                 | deck 笔记                          |
-| Previous page / Next page        | `Mod+Shift+←` / `Mod+Shift+→` | deck 笔记                          |
+| Previous page / Next page        | `Mod+Shift+←` / `Mod+Shift+→` | Slides 模式                        |
 | Create next slide                | `Mod+Shift+N`                 | deck 笔记                          |
 | Create new slide                 | 无                            | 不属于 deck 的笔记                 |
 | Initialize slides with this note | 无                            | 不属于 deck 的笔记                 |
@@ -90,9 +89,9 @@ Obsidian 1.13.0 及以上，各项设置都可被设置搜索索引。
 
 面板是一个侧边栏视图，按链序列出当前笔记所属 deck 的全部幻灯片并带编号。运行 **Show slides panel** 命令，或点丝带的演示图标。点击任一条目即打开对应幻灯片。列表跟随当前活动笔记，并随 deck 编辑实时刷新。
 
-**创建与删除**：右键条目弹出菜单，有 **Create next slide**（与命令一致，但相对被右键的那页，新笔记创建后不打开）和 **Delete slide**。删除会把笔记移入你配置的回收站（库内回收站或系统回收站，按 设置 → 文件与链接），并拼接链，前一页的 `deck` 链接直接跨过被删页。若删除的是当前打开的页，编辑区跳到最近的幸存页（优先下一张，其次前一张）。确认弹窗会列出将被删除的页名；勾选 **Don't ask again** 或关闭 **设置 → Confirm slide deletion** 可跳过确认。
+**创建、移出和删除**。右键选择 **Create next slide** 在该页后插入新笔记，当前页保持打开。**Remove from deck** 会拼接前后页并移除所选笔记的 `deck` 属性，保留文件、正文和其他属性。**Delete note** 会额外按 Obsidian 的删除设置处理文件，每次都会列出文件路径请求确认。
 
-**多选**：按 `Cmd/Ctrl` 逐张加入或移出选中（移出只能再次这样点它），按 `Shift` 做范围选择。Shift 范围始终包含你当前查看的那页，没有已选锚点时第一次 Shift+点击以当前页为起点。右键已选中的条目，菜单显示 **Delete N slides**。
+**多选**：按 `Cmd/Ctrl` 逐张加入或移出选中（移出只能再次这样点它），按 `Shift` 做范围选择。Shift 范围始终包含你当前查看的那页，没有已选锚点时第一次 Shift+点击以当前页为起点。右键已选中的条目，菜单显示 **Remove from deck** / **Delete N notes**。
 
 **拖动条目移动幻灯片**：一条 2px 的强调色横线标出它将要落入的间隙（第一条之上、最后一条之下都算），被移动的条目变暗、一份副本跟随指针，按 `Escape` 取消。拖动选中的条目会让整块选中一起移动，未选中的幻灯片保持相对顺序；拖动未选中的条目只移动它自己并清空选中。右键菜单提供 **Move slide up** / **Move slide down**（多选时显示 **Move N slides up/down**），位于链首或链尾时置灰。
 
@@ -123,5 +122,5 @@ Obsidian 对这个库的自身配置（启用了哪些插件、主题、字号�
 - Slides 模式仅作用于 deck 笔记，其它笔记保持完全原生。
 - 属性来源是 **frontmatter**，正文中的 `key:: value` 内联属性不读取。
 - `deck` 是保留属性名；`position` 键同样保留，且不在 slides 栏显示。
-- 上一页/下一页的默认快捷键会在 deck 笔记打开时占用编辑模式下"选择到行首/行尾"的按键。不需要翻页的话，可在 设置 → 快捷键 中移除。
-- 移动幻灯片时，被改写的 `deck` 链接一律写成裸的 `[[文件名]]` 形式（与 Create next slide、Delete slide 相同），因此需要改写的带路径或带别名的链接会失去原有形式。
+- 普通编辑时不提示链路问题。主动插入、重排、移出或删除时，若发现断链、循环、多个前驱或目标不明确，操作会暂停，请先修复提示的笔记。同名文件请写明路径。改指新目标时优先使用短双链，同名时带路径，旧别名不会转给新目标。
+- 多文件操作无法保证原子性。改链写入失败时，插件尝试撤回本次未被外部修改的链接。请按提示检查未能恢复的文件。已创建的文件会保留，删除中断时部分笔记可能已移出或删除。

@@ -12,7 +12,7 @@ never rewrites, reorders, or injects markers into note content — it only _read
 (via `metadataCache`) and _renders UI_ (the slides bar, CSS overrides). Note
 content is never touched at all; the one surface the plugin writes is the `deck`
 frontmatter property, and only through the operations that maintain the chain —
-Create Next Slide, Delete slide(s) and moving a slide. It stays plain, readable YAML.
+Create Next Slide, Remove from deck, Delete note and moving a slide. It stays plain, readable YAML.
 
 ## 2. Minimal intrusion into properties
 
@@ -61,9 +61,9 @@ The concrete mechanisms behind the features in the [usage guide](usage.md):
 - **Hide in-note properties**: `.markdown-source-view.mod-cm6.is-live-preview .metadata-container { display: none }` — properties live in the slides bar instead
 - **Deck resolution**: `computeDeck()` reads each slide's single next link → walks backward via a reverse `deck`-link index to the chain head → walks the chain forward (cycle-guarded) → returns the chain + current index
 - **Page number**: position in the chain, 1-based (head slide = page 1); no stored `page-number` property
-- **PPT navigation**: `navigate()` queues presses, steps along the chain one awaited open at a time and enters Slides mode first when invoked from a native mode
+- **PPT navigation**: `navigate()` queues presses, steps along the chain one awaited open at a time. Page commands are available only in Slides mode
 - **Slides enter / exit**: `enterSlides()` records the current view state and forces the Live Preview; `exitSlides()` restores that exact view state (Source / Live Preview / Reading)
-- **Create Next Slide**: `planCreateNext()` (pure core) computes the new file name, the new note's `deck` links and the rewrites; the command applies them via `vault.create` + `fileManager.processFrontMatter` and opens the new note in edit mode. Deck notes only
+- **Create Next Slide**: `planCreateNext()` (pure core) computes the new file name and the new note's `deck` links; the command applies them via `vault.create` + `fileManager.processFrontMatter` and opens the new note in edit mode. Deck notes only
 - **Create New Slide**: `planCreateNew()` (pure core) names a fresh first-page note (`untitled-slides`, collision-aware); created with `deck: []` in the default new-note location — nothing else is touched. Any note not part of a deck, blank tab included
 - **Initialize slides with this note**: `planMakeFirstSlide()` (pure core) guards on `deckService.isMember`; the command writes `deck: []` via `fileManager.processFrontMatter` (every other property stays), waits for the metadata cache to index it, then auto-enters Slides mode
 - **Move slides (drag, Move up/down)**: `planMove()` (pure core) turns a moving set plus a gap into the `deck` rewrites it implies; `executeMove()` writes them

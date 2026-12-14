@@ -36,12 +36,12 @@ Slides mode is an immersive, editable card view of one slide ("one screen = one 
 The bar at the bottom of Slides mode carries the configured properties, the ◀ ▶ buttons and the page number.
 
 - **Bar properties** (Settings → Bar properties): a comma-separated list such as `series, level, date`. Each value fills an equal-width column; drag the dividers between columns to resize them (widths persist). Empty means no property columns, and missing properties are skipped silently. Column typography matches the page number (both scale with the bar height); columns render muted while the page number stays prominent.
-- **Navigation**: flip with ◀ ▶, or with **Previous page** / **Next page** (`Mod+Shift+←/→`, rebindable under Settings → Hotkeys). From a native mode they enter Slides mode first. Both arrows always show; the one that cannot move is disabled and light gray. The page number stays hidden until **Page number style** is set in the settings.
+- **Navigation**: flip with ◀ ▶, or with **Previous page** / **Next page** (`Mod+Shift+←/→`, rebindable under Settings → Hotkeys). These commands work only in Slides mode. Both arrows always show; the one that cannot move is disabled and light gray. The page number stays hidden until **Page number style** is set in the settings.
 - **Broken links**: if a `deck` link points to a note that does not exist, the bar shows a ⚠ warning chip.
 
 ## Creating slides
 
-- **Create next slide** (deck notes only, `Mod+Shift+N`): creates a new slide right after the current one, named `<current>-next` (collision-aware: `-2`, `-3`, …), rewires the `deck` links and opens the new note. If the current note's `deck` link points to a missing note, that exact note is created instead, which clears the ⚠ warning.
+- **Create next slide** (deck notes only, `Mod+Shift+N`): creates a new slide right after the current one, named `<current>-next` (collision-aware: `-2`, `-3`, …), rewires the `deck` links and opens the new note.
 - **Create new slide** (notes not in any deck): starts a brand-new deck. A fresh note (`untitled-slides`, collision-aware) becomes its first page with `deck: []`; the note you ran it from stays untouched. It works from a blank tab too. Grow the deck with Create next slide.
 - **Initialize slides with this note** (notes not in any deck): promotes the active note to the head of a new deck. Content, title and location stay put, and `deck: []` is written to its frontmatter. Slides mode then opens automatically. Use it when you drafted long-form first and now want to present it.
 
@@ -65,7 +65,6 @@ Settings → Native Slides:
 - **Escape exits slides mode** (default on): Escape leaves Slides mode and returns to the view you came from.
 - **Slides title** (default empty): the frontmatter property to show as the card title, or `filename`. Empty shows no title.
 - **Bar properties** (default empty): the comma-separated property list for the slides bar, described above.
-- **Confirm slide deletion** (default on): ask before deleting slides from the slides panel; see the slides panel below.
 - **Navigation hotkeys** (informational): the default Previous page / Next page hotkeys, rebindable under Settings → Hotkeys.
 
 On Obsidian 1.13.0 and later every setting is searchable in Settings.
@@ -75,7 +74,7 @@ On Obsidian 1.13.0 and later every setting is searchable in Settings.
 | Command                          | Default hotkey                | Available                           |
 | -------------------------------- | ----------------------------- | ----------------------------------- |
 | Toggle slides mode               | `Mod+Shift+E`                 | deck notes                          |
-| Previous page / Next page        | `Mod+Shift+←` / `Mod+Shift+→` | deck notes                          |
+| Previous page / Next page        | `Mod+Shift+←` / `Mod+Shift+→` | Slides mode                         |
 | Create next slide                | `Mod+Shift+N`                 | deck notes                          |
 | Create new slide                 | none                          | notes not in a deck                 |
 | Initialize slides with this note | none                          | notes not in a deck                 |
@@ -90,9 +89,9 @@ Every hotkey is rebindable under Settings → Hotkeys. Most commands appear in t
 
 The panel is a sidebar view that lists every slide of the active note's deck in chain order, numbered. Run **Show slides panel** or click the presentation ribbon icon. Clicking an entry opens that slide. The list follows the active note and stays in sync with deck edits.
 
-**Create and delete.** Right-click an entry for **Create next slide** (same as the command, but relative to the right-clicked slide; the new note stays unopened) and **Delete slide**. Delete moves the note to your configured trash (vault or OS trash, per Settings → Files & links) and splices the chain, so the predecessor's `deck` link jumps over the deleted slide. Deleting the open slide moves the editor to the nearest survivor (next preferred, previous as fallback). A confirmation dialog lists what will be deleted; tick **Don't ask again** or turn off **Settings → Confirm slide deletion** to skip it.
+**Create, remove and delete.** Right-click for **Create next slide** to insert after that slide without opening the new note. **Remove from deck** reconnects the chain and clears only the selected notes' `deck` property. Files, text and other properties remain. **Delete note** additionally uses Obsidian's configured deletion behavior and always asks you to confirm the file paths.
 
-**Selecting several.** Hold `Cmd/Ctrl` to toggle an entry in or out of the selection (the only way to cancel one), or `Shift` to range-select. A Shift range always includes the slide you are viewing, and the first Shift+click extends from it when nothing was selected. Right-click a selected entry to get **Delete N slides**.
+**Selecting several.** Hold `Cmd/Ctrl` to toggle an entry in or out of the selection (the only way to cancel one), or `Shift` to range-select. A Shift range always includes the slide you are viewing, and the first Shift+click extends from it when nothing was selected. Right-click a selected entry to get **Remove from deck** / **Delete N notes**.
 
 **Move a slide** by dragging its entry. A 2px accent line marks the gap it would land in (above the first entry and below the last one are both included), the dragged entries dim while a copy follows the pointer, and `Escape` cancels. Dragging a selected entry moves the whole selection as one block, keeping the order of the slides you did not pick; dragging an unselected entry moves just that slide and clears the selection. The context menu offers **Move slide up** / **Move slide down** (**Move N slides up/down** for a selection), disabled at the ends of the chain.
 
@@ -123,5 +122,5 @@ Obsidian's own configuration for the vault (which plugins are enabled, the theme
 - Slides mode applies only to deck notes; every other note stays fully native.
 - Properties come from **frontmatter**. Inline `key:: value` properties are not read.
 - `deck` is a reserved key. `position` is also reserved and hidden from the slides bar.
-- The Previous page / Next page default hotkeys shadow the editor's "select to line start/end" shortcuts while a deck note is open. Remove them under Settings → Hotkeys if you do not need page navigation.
-- A move writes a rewritten `deck` link in the bare `[[basename]]` form (as Create next slide and Delete slide do), so a path-qualified or aliased link that has to change loses that form.
+- Ordinary editing stays quiet. Explicit insert, move, remove and delete actions stop on broken, cyclic, shared or ambiguous links. Fix the indicated notes first. Use paths for duplicate names. New targets use short wiki links when unique and paths otherwise, without inheriting an unrelated alias.
+- Multi-file edits are not atomic. A failed rewire attempts to restore links that still match our writes. Check any paths reported for manual recovery. Newly created files remain. Interrupted deletion can leave some notes detached or already deleted.
