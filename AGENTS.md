@@ -13,7 +13,7 @@ Procedure: [dev-workflow](.agents/skills/dev-workflow/SKILL.md)
 Follow [dev-workflow §4](.agents/skills/dev-workflow/SKILL.md#4-review-and-verify).
 Choose a reviewer or a targeted check that covers the change. Herdr is optional.
 Record the evidence, resolve blockers and wait for green CI before squash-merging.
-Respect a request to hold. Release PRs stay with the maintainer.
+Respect a request to hold. User-requested releases follow Rule 4.
 [Prose-only PRs](.agents/skills/dev-workflow/SKILL.md#3a-docs-only-prs-skip-the-review) use the documentation self-check.
 
 ### Cleanup after a merge: local is the agent's, remote is the user's
@@ -36,15 +36,15 @@ Every behavioural check runs against this repository's `example-vault/` — the 
 
 Procedure: [vault-cdp-testing](.agents/skills/vault-cdp-testing/SKILL.md). Mechanism: [docs/development.md](docs/development.md#testing-in-the-example-vault).
 
-## Rule 4 — Releases: the maintainer merges, the agent tags
+## Rule 4 — Agent-managed releases
 
-A release is a Rule 1 PR that bumps the version, plus one step only the agent performs: **tagging**. The release PR is the one PR type the agent does not self-merge: Rule 2 applies, but the maintainer merges.
+When the user requests a release, the agent prepares the release PR, completes Rule 2 review and verification, then automatically squash-merges the reviewed commit and publishes the tag. No separate maintainer merge is required. Stop on a requested hold, failed checks or unresolved blockers.
 
 - Tag `main`'s commit, never the release branch tip. Sync `main` first and check `git rev-parse <version>^{commit}` equals `git rev-parse main`.
 - Creating and re-pointing a tag is the agent's. Deleting one is the user's.
 - Verify the published chain (Release workflow, assets, `manifest.json`, `main.js` byte-identical to a local `build:release`). A merged GitHub release is not the end of a release.
 
-Procedure: [dev-workflow §6](.agents/skills/dev-workflow/SKILL.md#6-releasing-the-maintainer-merges-the-agent-tags)
+Procedure: [dev-workflow §6](.agents/skills/dev-workflow/SKILL.md#6-releasing)
 
 ## Agent skills
 

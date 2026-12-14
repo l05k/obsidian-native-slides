@@ -89,7 +89,7 @@ git diff --name-only --no-renames "$(git merge-base HEAD origin/main)" HEAD   # 
 Without a review, the author checks its own work and says so:
 
 1. `npm run format:check`, and the link and anchor check over the changed Markdown, by hand or with a throwaway script: every relative link resolves to an existing file, and every `#fragment` matches a heading in the target under GitHub's slug rule — lowercase, punctuation other than hyphens dropped, each space becomes a hyphen, so `## Dev loop (rebuild + reload)` is `#dev-loop-rebuild--reload`.
-2. If `CHANGELOG.md` changed: simulate the release workflow's notes extraction (the `awk` program in [§6](#6-releasing-the-maintainer-merges-the-agent-tags), step 2) for every version heading you touched, because a malformed heading gives empty or wrong release notes.
+2. If `CHANGELOG.md` changed: simulate the release workflow's notes extraction (the `awk` program in [§6](#6-releasing), step 2) for every version heading you touched, because a malformed heading gives empty or wrong release notes.
 3. `gh pr checks <pr> --watch` until CI is green.
 4. Comment on the PR, labelled `docs-only: no review round`: the file list, which links the anchor check covered, and what else was checked.
 5. Re-run the file-list command above on the final pushed `HEAD`, after the last push and from a clean tree: a later commit can add a non-doc file, and if the list now shows one the PR takes the review loop (step 4).
@@ -102,7 +102,7 @@ Without a review, the author checks its own work and says so:
 1. Inspect the final diff against the merge base with `origin/main`. Prefer a native subagent or human for logic and workflow changes. A focused self-review with regression tests or a dedicated example-vault CDP check is also valid. For Pi inside Herdr, [code-review-herdr](../code-review-herdr/SKILL.md) remains available.
 2. Keep one writer. Fix blockers and repeat affected checks. If a blocker remains, leave the PR open and describe it.
 3. Run `npm run verify` and `gh pr checks <pr> --watch` after pushing. Comment with the review method, findings, fixes, verification and any untested areas.
-4. With green checks and no unresolved blockers, run `gh pr merge <pr> --squash`. Hold when requested. The maintainer merges releases.
+4. With green checks and no unresolved blockers, run `gh pr merge <pr> --squash`. Hold when requested. For releases follow [§6](#6-releasing).
 
 ### 5. After the PR is merged: delete the local branch, sync, close the panes
 
@@ -128,9 +128,9 @@ The agent's deletions are exactly these: the non-force local `git branch -d <nam
 
 **Remote refs are the user's.** The merged PR's head branch, tags and every other remote branch are left alone, and the user deletes them when they choose. Deleting a remote ref through the API (`gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<branch>`) is off-limits as well: do not run it and do not hand it over as a step. Say which remote branches are still there and let the user decide.
 
-### 6. Releasing (the maintainer merges, the agent tags)
+### 6. Releasing
 
-A release is a Rule 1 PR that bumps the version, plus one step only the agent performs: **the tag**. The maintainer reviews and merges the release PR — the agent never self-merges it — and after it lands the agent syncs, tags and verifies.
+When the user requests a release, the agent prepares the release PR, completes Rule 2 review and verification, then automatically squash-merges the reviewed commit and publishes the tag. No separate maintainer merge is required. Stop on a requested hold, failed checks or unresolved blockers.
 
 **1. Bump every version site** (all five; `1.0.5` did this):
 
@@ -153,7 +153,7 @@ Patch vs minor: read `[Unreleased]`. Only `### Fixed` (a bug-fix issue) → patc
 - simulate the workflow's own notes extraction, because a mistyped tag or heading fails the release job — the same `awk` program, with the tag substituted: `awk -v ver=X.Y.Z '/^## \[/ { if (found) exit; if ($0 ~ "\\[" ver "\\]") { found=1; next } } found { print }' CHANGELOG.md` must print the section. The `awk` alone exits 0 with empty output, so the workflow's real gate is the `[ ! -s release-notes.md ]` check right after it — an empty extraction is what fails the job;
 - `npm run build:release` succeeds, run **from the repository root** (then `npm run build` to restore the committed release bundle, and confirm `git diff --exit-code -- main.js`). An out-of-repo `--outfile` produces a different bundle, because the inline sourcemap's `sources` are written relative to the output directory.
 
-**3. PR and hand it over** — branch → PR → the maintainer reviews and merges. Say explicitly in the PR body that this is the step you are leaving to them; do not self-merge a release PR, and do not tag before it is merged. (This is one of Rule 2's exceptions — the docs-only rule is the other: here the review loop still runs, the merge does not.)
+**3. Review and merge** — Follow [§4](#4-review-and-verify). After all checks pass, use `gh pr merge <pr> --squash --match-head-commit <reviewed-sha>`. Confirm the PR is merged, record its merge commit and complete [cleanup](#5-after-the-pr-is-merged-delete-the-local-branch-sync-close-the-panes). If synced main differs from the recorded commit, stop before tagging and review the intervening changes.
 
 **4. Tag `main`'s commit — not the release branch tip**
 
