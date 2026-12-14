@@ -29,6 +29,7 @@ This is policy, not a deduction from what a local guard happens to block. Do not
 
 Every behavioural check runs against this repository's `example-vault/` — the only vault anything here may be tested against, never another vault, and in particular never one that holds real notes. It is wired to the repository root by symlinks, so `npm run build:dev` plus a plugin reload is the whole loop.
 
+- Use `npm run test:ui` for unattended checks. It runs an isolated copy of the tracked example fixtures in Docker/Xvfb. Never launch a host desktop window for background tests.
 - Scratch notes go inside `example-vault/` and are removed afterwards. The `Probe*.md` / `test.md` / `untitled-slides.md` slides and the `tests/typography-*.md` fixtures are not yours to delete.
 - Driving the app over CDP is fine, through `scripts/vault-cdp.mjs`, which refuses to connect unless exactly one window holds `example-vault/`. Identify the target by asking the app, not by window title.
 - **Never drive the instance the user is working in.** Run captures in a dedicated instance holding only `example-vault/`.

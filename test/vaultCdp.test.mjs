@@ -7,12 +7,16 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const blank = { type: "page", url: "about:blank" };
 const page = { type: "page", webSocketDebuggerUrl: "ws://localhost/mock" };
 
 it.each(
-  [[], [page, page], [page, { type: "page" }], [{ type: "page" }]].map((pages) => ({ pages })),
+  [[], [page, blank], [page, page], [page, { type: "page" }], [{ type: "page" }]].map((pages) => ({
+    pages,
+  })),
 )("rejects unsafe targets before opening a socket ($pages)", async ({ pages }) => {
   vi.stubEnv("OBSIDIAN_CDP_PORT", undefined);
+  vi.stubEnv("NS_XVFB", undefined);
   const fetch = vi.fn(async () => ({ ok: true, json: async () => pages }));
   const socket = vi.fn();
   vi.stubGlobal("fetch", fetch);
@@ -29,7 +33,8 @@ it.each([
   ["background vault", vault, false, null],
 ])("handles a single %s", async (_, path, focused, refusal) => {
   vi.stubEnv("NS_ALLOW_FOCUSED_WINDOW", undefined);
-  vi.stubGlobal("fetch", async () => ({ ok: true, json: async () => [page] }));
+  vi.stubEnv("NS_XVFB", "1");
+  vi.stubGlobal("fetch", async () => ({ ok: true, json: async () => [blank, page] }));
   const close = vi.fn();
   vi.stubGlobal(
     "WebSocket",

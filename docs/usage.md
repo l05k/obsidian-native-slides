@@ -28,6 +28,7 @@ Slides mode is an immersive, editable card view of one slide ("one screen = one 
 - **The card** is centered, 80vw wide, capped to the editor pane so it never overflows, and adapts to the theme. Its look is one of **six style templates**: _Lecture (jyy)_ (default), _Dashed outline_, _Paper card_, _Minimal_, _Accent edge_ and _Frosted glass_. Each restyles the card and the slides bar.
 - **The card title**: the file name is hidden by default. The **Slides title** setting shows any frontmatter property, or `filename`, as the title. A filename title is editable on the card (click it and type; this renames the note, like the native inline title). A property-backed title is read-only on the card; edit the property in the properties panel.
 - **One screen**: the editor clips to a single screen with no scrolling, and always opens at the top of the note.
+- **Backlinks** disappear from the bottom of the note during Slides mode and return on exit. Your **Backlinks in document** setting stays unchanged.
 - **Native modes stay untouched.** Source mode, the default Live Preview and Reading view keep Obsidian's behaviour: no status-bar hiding, no slides bar, no fullscreen, no styling. Slides mode is the plugin's only surface, so it coexists with other plugins that modify the reading view.
 
 ## The slides bar

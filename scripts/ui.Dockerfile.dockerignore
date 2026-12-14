@@ -1,0 +1,14 @@
+**
+!.npm-cache/ui/obsidian-arm64.tar.gz
+!.npm-cache/ui/obsidian-amd64.tar.gz
+!example-vault/Welcome.md
+!example-vault/Make it yours.md
+!example-vault/Grow the Deck.md
+!example-vault/demo-image.png
+!example-vault/.obsidian/plugins/native-slides/data.json
+!scripts/test-ui.mjs
+!scripts/vault-cdp.mjs
+!scripts/check-slides-chrome.mjs
+!main.js
+!manifest.json
+!styles.css

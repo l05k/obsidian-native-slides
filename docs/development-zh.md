@@ -97,6 +97,20 @@ npm run dev        # 监听 main.ts，变更时自动重建 main.js
 - **驱动 App**（例如通过 CDP）是允许的，而且往往是验证「手势类行为」的唯一手段 —— 见下方
   「通过 CDP 驱动运行中的 App」，它才是把脚本限制在 `example-vault/` 里的机制。
 
+### 后台界面测试
+
+在仓库根目录运行 `npm run test:ui`。需要 Node 24、curl 和运行中的本地 Docker（Linux 容器，ARM64 或 x64）。
+先停止开发构建监听，命令会重建发布版 `main.js`。首次运行下载并校验 Obsidian 1.14.5，
+安装包缓存在 `.npm-cache/ui/`。日常的 `npm run verify` 不依赖 Docker。
+
+`scripts/run-ui.mjs` 构建本地测试镜像，启动断网容器。容器不挂载宿主目录，也不对外开放调试端口。
+`scripts/test-ui.mjs` 在 Xvfb 虚拟屏幕上打开示例库副本，只对这个一次性配置自动确认信任。
+镜像内仅安装当前项目的第三方插件。运行结束删除容器，终端会打印临时截图目录。
+
+检查会在普通模式确认反向链接可见，在放映时检查面板高度为零且卡片与工具栏正常布局，
+退出后逐像素比较反向链接区域，再比较开启和关闭反向链接时的整张放映画面。
+失败时检查终端日志和四张 PNG。桌面端手动调试仍会弹窗，需要无干扰运行时请使用上述命令。
+
 ### 通过 CDP 驱动运行中的 App
 
 单元测试够不到的行为（拖动、点击、菜单动作）要靠 CDP 验证，因为它驱动的是真实 App、跑的就是你刚构建
@@ -136,24 +150,8 @@ node scripts/vault-cdp.mjs delete-notes "Check A" "Check B"
 多步验证写在 `import` 它的脚本里 —— 它该放在 `scripts/` 还是仓库之外的临时文件，规则见
 [`.agents/skills/vault-cdp-testing/SKILL.md`](../.agents/skills/vault-cdp-testing/SKILL.md)：
 
-**只在专用后台实例中截图。** 检查会切换笔记，请勿连接日常使用的实例。
-在 macOS 上，以下命令会创建只包含当前项目示例库的临时配置，并减少后台截图时的节流。
-等待实例启动，用 `state` 确认库路径和插件版本后再运行截图检查。
-
-```sh
-profile=$(mktemp -d) || exit 1
-node -e 'const path = require("node:path").resolve("example-vault");
-  console.log(JSON.stringify({vaults:{"0123456789abcdef":{path,ts:Date.now(),open:true}}}))' > "$profile/obsidian.json"
-open -g -na Obsidian --args \
-  --user-data-dir="$profile" --remote-debugging-port=9333 \
-  --disable-background-timer-throttling --disable-backgrounding-occluded-windows \
-  --disable-renderer-backgrounding --disable-features=CalculateNativeWinOcclusion
-```
-
-```sh
-node scripts/vault-cdp.mjs state
-npm run check:visual -- --out /tmp/ns-after
-```
+手动检查仅限单独打开的示例库实例。宿主机的窗口可能抢焦点，请勿在日常实例中运行。
+自动化检查请用 `npm run test:ui`。
 
 ```js
 import { connect, sameArray } from "<repo>/scripts/vault-cdp.mjs";

@@ -55,10 +55,12 @@
  * See docs/development.md#driving-the-running-app-over-cdp.
  */
 
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { captureVaultState, connect, parseArgs, restoreVaultState, sleep } from "./vault-cdp.mjs";
 
 const { args } = parseArgs({
-  defaults: { note: "Grow the Deck" },
+  defaults: { note: "Grow the Deck", out: "" },
   name: "check-slides-chrome",
 });
 
@@ -91,6 +93,9 @@ const MEASURE = `(() => {
           display: getComputedStyle(panel).display,
           height: round(panelBox.height),
           top: round(panelBox.top),
+          visibleHeight: round(Math.min(panelBox.bottom,innerHeight))-round(panelBox.top),
+          left: round(panelBox.left),
+          width: round(panelBox.width),
         }
       : null,
     bar: bar ? { display: getComputedStyle(bar).display, height: round(barBox.height) } : null,
@@ -203,6 +208,41 @@ async function turnPanelOn() {
   return true;
 }
 
+async function screenshot(name, panel) {
+  if (!args.out) return;
+  await sleep(500);
+  await cdp.assertVault();
+  const { data } = await cdp.send("Page.captureScreenshot", {
+    format: "png",
+    captureBeyondViewport: false,
+    clip: panel
+      ? { x: panel.left, y: panel.top, width: panel.width, height: panel.visibleHeight, scale: 1 }
+      : undefined,
+  });
+  writeFileSync(join(args.out, name + ".png"), Buffer.from(data, "base64"));
+  return data;
+}
+
+// In the isolated run, compare the real slide with the feature switched off.
+// A hidden panel must leave neither pixels nor reserved space.
+async function compareSlides(enabled) {
+  const toggle = () => cdp.eval(`app.commands.executeCommandById(${JSON.stringify(TOGGLE)})`);
+  if (!(await toggle())) throw new Error("Cannot turn off Backlinks");
+  try {
+    const off = await until((m) => !m.slidesMode && !shown(m.panel));
+    if (off.slidesMode || shown(off.panel)) throw new Error("Backlinks did not turn off");
+    await setSlides(true);
+    const disabled = await screenshot("04-slides-disabled");
+    if (enabled !== disabled) failures.push("Slides differ with Backlinks enabled and disabled");
+    else claims.push("Slides with Backlinks enabled and disabled are pixel-identical");
+  } finally {
+    await setSlides(false);
+    await toggle();
+    const on = await until((m) => shown(m.panel));
+    if (!shown(on.panel)) failures.push("Backlinks did not turn back on");
+  }
+}
+
 /** The check itself: set up, assert the three states, leave the vault to `restore()` */
 async function run() {
   snapshot = await captureVaultState(cdp);
@@ -215,6 +255,7 @@ async function run() {
   // Asserted first, because it is what makes claim 2 mean something: "hidden in
   // Slides mode" is vacuously true of a panel that was never rendered.
   const native = await measure();
+  const before = await screenshot("01-before", native.panel);
   claims.push(`outside Slides mode: panel ${readout(native.panel)}`);
   if (!shown(native.panel)) {
     failures.push(
@@ -255,15 +296,23 @@ async function run() {
     );
   }
 
+  const enabled = await screenshot("02-slides");
+
   // ── 3. Leaving Slides mode brings it back ────────────────────────────────
   await setSlides(false);
-  const back = await until((m) => !m.slidesMode);
+  const back = await until((m) => !m.slidesMode && shown(m.panel));
+  const after = await screenshot("03-after", back.panel);
   claims.push(`back outside Slides mode: panel ${readout(back.panel)}`);
-  if (!shown(back.panel)) {
+  if (back.slidesMode || !shown(back.panel)) {
     failures.push(
       `the panel did not come back when Slides mode was left (${readout(back.panel)}) — the rule ` +
         "is not scoped to Slides mode",
     );
+  }
+  if (args.out && shown(back.panel)) {
+    if (back.panel?.height !== native.panel?.height || before !== after)
+      failures.push("Backlinks panel changed after leaving Slides mode");
+    await compareSlides(enabled);
   }
 }
 
