@@ -49,6 +49,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   captureVaultState,
+  freezeAnimations,
   connect,
   parseArgs,
   printVaultReminder,
@@ -255,23 +256,7 @@ try {
     return true;
   })()`);
 
-  // Freeze animation: the caret blinks and CodeMirror animates its cursor layer,
-  // which would make two captures of the same tree differ.
-  await cdp.eval(`(() => {
-    const id = "ns-visual-check-freeze";
-    document.getElementById(id)?.remove();
-    const style = document.createElement("style");
-    style.id = id;
-    style.textContent = \`
-      *, *::before, *::after {
-        animation: none !important;
-        transition: none !important;
-        caret-color: transparent !important;
-      }
-    \`;
-    document.head.appendChild(style);
-    return true;
-  })()`);
+  await freezeAnimations(cdp);
 
   mkdirSync(args.out, { recursive: true });
 

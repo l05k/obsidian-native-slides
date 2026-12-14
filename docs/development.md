@@ -117,6 +117,23 @@ or a manual test at a vault that holds real notes.
   gesture — see _Driving the running app over CDP_ below, which is what keeps such a script on
   `example-vault/`.
 
+### Background UI tests
+
+Run `npm run test:ui` from the repository root with Node 24, curl and a running local Docker engine
+(Linux containers on ARM64 or x64). Stop any dev watcher first. The command rebuilds the release
+bundle and verifies the Obsidian 1.14.5 archive cached in `.npm-cache/ui/`. The first run downloads
+it. The ordinary `npm run verify` needs no Docker engine.
+
+`scripts/run-ui.mjs` builds a local image and starts an offline container without host mounts or
+published ports. Inside it, `scripts/test-ui.mjs` opens a disposable copy of the example vault in
+Xvfb and confirms trust only there. Native Slides is the only installed community plugin.
+The runner removes the container and prints a temporary directory for the four PNGs.
+
+The check requires visible backlinks before presentation, a zero-height panel with a laid-out card
+and bar during presentation, and a matching panel screenshot after exit. It also compares full
+slide screenshots with in-document backlinks enabled and disabled. Use this command for unattended
+checks. Manual desktop launches below can take focus.
+
 ### Driving the running app over CDP
 
 CDP is the way to check a behaviour that a unit test cannot reach — a drag, a click, a menu action —
@@ -163,26 +180,8 @@ A multi-step check is a script that imports it — whether it belongs in `script
 outside the repository is the rule in
 [`.agents/skills/vault-cdp-testing/SKILL.md`](../.agents/skills/vault-cdp-testing/SKILL.md):
 
-**Run captures in a dedicated background instance.** A check may switch notes
-while you type. Never point it at your daily instance. On macOS, create a fresh
-profile containing only this checkout's example vault. The flags below reduce
-background throttling during screenshots. Wait for startup and verify the vault
-path and plugin version with `state` before running a capture.
-
-```sh
-profile=$(mktemp -d) || exit 1
-node -e 'const path = require("node:path").resolve("example-vault");
-  console.log(JSON.stringify({vaults:{"0123456789abcdef":{path,ts:Date.now(),open:true}}}))' > "$profile/obsidian.json"
-open -g -na Obsidian --args \
-  --user-data-dir="$profile" --remote-debugging-port=9333 \
-  --disable-background-timer-throttling --disable-backgrounding-occluded-windows \
-  --disable-renderer-backgrounding --disable-features=CalculateNativeWinOcclusion
-```
-
-```sh
-node scripts/vault-cdp.mjs state
-npm run check:visual -- --out /tmp/ns-after
-```
+Use a separate instance holding only the example vault for manual checks.
+Desktop windows may take focus. Use `npm run test:ui` for automation.
 
 ```js
 import { connect, sameArray } from "<repo>/scripts/vault-cdp.mjs";

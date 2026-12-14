@@ -216,12 +216,35 @@ function sameVault(a, b) {
   return canonical(a) === canonical(b);
 }
 
+export async function freezeAnimations(cdp) {
+  // Freeze animation: the caret blinks and CodeMirror animates its cursor layer,
+  // which would make two captures of the same tree differ.
+  await cdp.eval(`(() => {
+    const id = "ns-visual-check-freeze";
+    document.getElementById(id)?.remove();
+    const style = document.createElement("style");
+    style.id = id;
+    style.textContent = \`
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+        caret-color: transparent !important;
+      }
+    \`;
+    document.head.appendChild(style);
+    return true;
+  })()`);
+}
+
 /** Page targets on the debugging port (workers and other target kinds dropped) */
 async function pageTargets(port) {
   const response = await fetch(`http://127.0.0.1:${port}/json/list`);
   if (!response.ok) throw new Error(`devtools endpoint answered ${response.status}`);
   const targets = await response.json();
-  return targets.filter((t) => t.type === "page");
+  // Electron may expose an empty helper page alongside the vault in Xvfb.
+  // Keep the host guard strict, even for blank pages.
+  const virtual = process.env.NS_XVFB === "1";
+  return targets.filter((t) => t.type === "page" && !(virtual && t.url === "about:blank"));
 }
 
 /**
