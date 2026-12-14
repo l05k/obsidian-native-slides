@@ -47,7 +47,7 @@
  *
  * It drives `example-vault/` through scripts/vault-cdp.mjs (see
  * docs/development.md#driving-the-running-app-over-cdp): the app must be running
- * with `--remote-debugging-port=9222` and that vault open, or another port via
+ * with `--remote-debugging-port=9333` and that vault open, or another port via
  * `OBSIDIAN_CDP_PORT` — the dedicated capture instance uses 9333, and a window
  * that has the user's focus is refused. The theme, colour scheme, font size,
  * plugin settings, Slides mode, the right split and the active note are restored

@@ -39,7 +39,7 @@
  *   node scripts/check-slides-chrome.mjs --note "Grow the Deck"
  *
  * It drives `example-vault/` through scripts/vault-cdp.mjs, so the app must be
- * running with `--remote-debugging-port=9222` (or another port via
+ * running with `--remote-debugging-port=9333` (or another port via
  * `OBSIDIAN_CDP_PORT` — the dedicated capture instance uses 9333) and that vault
  * open; the guard refuses anything else, including a window that has the user's
  * focus. `--note` must be a deck note, because Slides mode only engages on one.

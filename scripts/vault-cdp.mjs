@@ -9,10 +9,8 @@
  * tell the windows apart by URL (`app://obsidian.md/index.html` for all of
  * them) and the window title is localized and stale, so the only trustworthy
  * identity is the app's own answer: `app.vault.adapter.getBasePath()`. This
- * module asks every page target that question, accepts the one whose vault is
- * `example-vault/` in this repository, and **refuses to run** on zero or
- * several matches — it is the mechanism behind AGENTS.md Rule 3 ("test in
- * `example-vault/`, never in another vault"). See
+ * module rejects shared endpoints before probing any page, then checks
+ * the sole page against this checkout's example-vault (AGENTS.md Rule 3).
  * docs/development.md#driving-the-running-app-over-cdp.
  *
  * Two more rules it enforces, both learned the hard way:
@@ -48,7 +46,7 @@
  * state a check has to put back, and `printVaultReminder()` for the tracked
  * files that stay rewritten even after a successful restore.
  *
- * The running app must have been started with `--remote-debugging-port=9222`
+ * The running app must have been started with `--remote-debugging-port=9333`
  * (or another port via `OBSIDIAN_CDP_PORT` — the dedicated capture instance uses
  * 9333, see docs/development.md#driving-the-running-app-over-cdp). A window that
  * is occluded is still drivable, but Chrome throttles it: `requestAnimationFrame`
@@ -223,7 +221,7 @@ async function pageTargets(port) {
   const response = await fetch(`http://127.0.0.1:${port}/json/list`);
   if (!response.ok) throw new Error(`devtools endpoint answered ${response.status}`);
   const targets = await response.json();
-  return targets.filter((t) => t.type === "page" && t.webSocketDebuggerUrl);
+  return targets.filter((t) => t.type === "page");
 }
 
 /**
@@ -284,9 +282,7 @@ class Cdp {
   async assertVault() {
     const actual = await this.evalRaw(`app.vault.adapter.getBasePath()`);
     if (!sameVault(actual, this.vaultPath)) {
-      throw new Error(
-        `refusing to dispatch input: the window now holds ${actual}, not ${this.vaultPath}`,
-      );
+      throw new Error(`Refusing CDP access outside ${this.vaultPath}`);
     }
     return actual;
   }
@@ -384,73 +380,34 @@ class Cdp {
 /**
  * Connect to the example-vault window on the debugging port.
  *
- * Asks every page target which vault it holds and keeps the one that is this
- * repository's `example-vault/`. Zero matches means the vault is not open (or
- * the port is a different app); several means the identity is ambiguous. Both
- * throw — never fall back to "the first target".
- *
- * Identity is **not** enough on its own (AGENTS.md Rule 3): if `example-vault/`
- * is open in the window the user is typing in, the right vault is the wrong
- * instance, and driving it swaps the note under their cursor — their next
- * keystroke lands in the note this check opened. So a matched window that
- * reports `document.hasFocus()` is refused too, unless `NS_ALLOW_FOCUSED_WINDOW=1`
- * says a human deliberately means to watch this one run.
+ * Reject shared endpoints before opening a socket.
  */
-export async function connect(port = Number(process.env.OBSIDIAN_CDP_PORT ?? 9222)) {
+export async function connect(port = Number(process.env.OBSIDIAN_CDP_PORT ?? 9333)) {
   const targets = await pageTargets(port);
-  const matches = [];
-  const seen = [];
-
-  for (const target of targets) {
-    const ws = new WebSocket(target.webSocketDebuggerUrl);
-    try {
-      await new Promise((resolve, reject) => {
-        ws.addEventListener("open", resolve, { once: true });
-        ws.addEventListener("error", reject, { once: true });
-      });
-      const probe = new Cdp(ws, EXPECTED_VAULT);
-      const basePath = await probe.evalRaw(`app.vault.adapter.getBasePath()`);
-      const title = await probe.evalRaw(`document.title`);
-      seen.push(`${title} → ${basePath}`);
-      if (sameVault(basePath, EXPECTED_VAULT)) {
-        // the probe is already connected to the right window — reuse it. The
-        // focus probe runs here, in the loop, so a throw cannot be swallowed
-        // by the `catch` below (which exists for unreadable targets).
-        matches.push({ probe, focused: await probe.evalRaw(`document.hasFocus()`) });
-        continue;
-      }
-    } catch (error) {
-      seen.push(`${target.title} → unreadable (${String(error)})`);
+  if (targets.length !== 1 || !targets[0].webSocketDebuggerUrl) {
+    throw new Error(
+      `Expected one debuggable page on dedicated port ${port}, found ${targets.length} pages`,
+    );
+  }
+  const ws = new WebSocket(targets[0].webSocketDebuggerUrl);
+  try {
+    await new Promise((resolve, reject) => {
+      ws.addEventListener("open", resolve, { once: true });
+      ws.addEventListener("error", reject, { once: true });
+    });
+    const probe = new Cdp(ws, EXPECTED_VAULT);
+    await probe.assertVault();
+    if (
+      process.env.NS_ALLOW_FOCUSED_WINDOW !== "1" &&
+      (await probe.evalRaw("document.hasFocus()"))
+    ) {
+      throw new Error("Refusing to drive a focused window. Use the dedicated background instance.");
     }
+    return probe;
+  } catch (error) {
     ws.close();
+    throw error;
   }
-
-  if (matches.length === 0) {
-    throw new Error(
-      `no window holds ${EXPECTED_VAULT} on port ${port}. Open it in Obsidian, started with ` +
-        `--remote-debugging-port=${port}. Windows seen: ${seen.join("; ") || "none"}`,
-    );
-  }
-  if (matches.length > 1) {
-    throw new Error(
-      `refusing to guess: ${matches.length} windows hold ${EXPECTED_VAULT} on port ${port}. ` +
-        `Windows seen: ${seen.join("; ")}`,
-    );
-  }
-
-  const [{ probe, focused }] = matches;
-  // Right vault, wrong instance: the user is typing in the window we matched,
-  // so opening a note here would move their caret into a tracked fixture.
-  if (focused && process.env.NS_ALLOW_FOCUSED_WINDOW !== "1") {
-    throw new Error(
-      `refusing to drive: the window holding ${EXPECTED_VAULT} has the user's focus. Driving it ` +
-        `would swap the note under their cursor, and their next keystroke would land in the note ` +
-        `this check opens. Use the dedicated capture instance ` +
-        `(docs/development.md#driving-the-running-app-over-cdp), or set ` +
-        `NS_ALLOW_FOCUSED_WINDOW=1 if you deliberately mean to drive this one.`,
-    );
-  }
-  return probe;
 }
 
 // ── CLI ────────────────────────────────────────────────────────────────────
@@ -476,7 +433,7 @@ function usage() {
     "  create-deck <name...>     scratch deck (names, no extension)",
     "  delete-notes <name...>    remove scratch notes",
     "",
-    "The vault must be open in an Obsidian started with --remote-debugging-port=9222,",
+    "The vault must be open in an Obsidian started with --remote-debugging-port=9333,",
     "(or another port via OBSIDIAN_CDP_PORT — the dedicated capture instance uses 9333),",
     "and it must be this repository's example-vault — see docs/development.md.",
     "A window that has the user's focus is refused; NS_ALLOW_FOCUSED_WINDOW=1 overrides.",
