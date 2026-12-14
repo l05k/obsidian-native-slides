@@ -338,26 +338,7 @@ body.native-slides-dragging {
   font-variant-numeric: tabular-nums;
 }
 .native-slides-confirm-delete-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.native-slides-confirm-delete-more {
-  margin-top: var(--size-2-1);
-  color: var(--text-faint);
-  font-size: var(--font-ui-small);
-}
-.native-slides-confirm-delete-dontask {
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-2);
-  margin-top: var(--size-4-3);
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
-  cursor: pointer;
-}
-.native-slides-confirm-delete-dontask label {
-  cursor: pointer;
+  overflow-wrap: anywhere;
 }
 .native-slides-confirm-delete-actions {
   display: flex;

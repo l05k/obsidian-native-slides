@@ -14,23 +14,35 @@ const version = "1.14.5";
 const suffix = arch === "arm64" ? "-arm64" : "";
 const archive = `.npm-cache/ui/obsidian-${arch === "arm64" ? "arm64" : "amd64"}.tar.gz`;
 mkdirSync(".npm-cache/ui", { recursive: true });
-if (!existsSync(archive)) {
-  execFileSync(
-    "curl",
-    [
-      "-fL",
-      "--retry",
-      "3",
-      "--remove-on-error",
-      "-o",
-      archive,
-      `https://github.com/obsidianmd/obsidian-releases/releases/download/v${version}/obsidian-${version}${suffix}.tar.gz`,
-    ],
-    { stdio: "inherit" },
-  );
+function cache(file, url, hash) {
+  if (!existsSync(file))
+    execFileSync("curl", ["-fL", "--retry", "3", "--remove-on-error", "-o", file, url], {
+      stdio: "inherit",
+    });
+  if (createHash("sha256").update(readFileSync(file)).digest("hex") !== hash)
+    throw Error("Unexpected checksum: " + file);
 }
-if (createHash("sha256").update(readFileSync(archive)).digest("hex") !== checksum)
-  throw new Error("Unexpected SHA-256. Clear " + archive + " before retrying.");
+cache(
+  archive,
+  `https://github.com/obsidianmd/obsidian-releases/releases/download/v${version}/obsidian-${version}${suffix}.tar.gz`,
+  checksum,
+);
+cache(
+  ".npm-cache/ui/kepano-theme.css",
+  "https://raw.githubusercontent.com/kepano/obsidian-minimal/6d260b4e0ce60e9563b2d9a268310b88934d0384/theme.css",
+  "9710f2d7cedadf668e61fafd42b3a9fc939026a2458b609d559fd99686feaef3",
+);
+cache(
+  ".npm-cache/ui/PKM-er-theme.css",
+  "https://raw.githubusercontent.com/PKM-er/Blue-Topaz_Obsidian-css/25e98ad6eba1bf5c956898a09ef6fc9a4df48c56/theme.css",
+  "326f46cddc45b1f040939e4a5f05c6d85dcdb10bf54ea649c459c7606d5ccd8f",
+);
+// Noto Sans SC subset for the two Chinese characters in the layout fixture.
+cache(
+  ".npm-cache/ui/noto.ttf",
+  "https://fonts.gstatic.com/l/font?kit=k3kCo84MPvpLmixcA63oeAL7Iqp5IZJF9bmaG9_FnYxVbhBrUZbfdw&skey=cf0bb10b5602fdc3&v=v41",
+  "8010aeb5577eaed84b0a4787494dd82b715ae1ce7125afeae37dd7b501978e7d",
+);
 
 const out = mkdtempSync(join(tmpdir(), "native-slides-shots-"));
 console.log("Screenshots:", out);

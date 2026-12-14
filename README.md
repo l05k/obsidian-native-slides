@@ -31,7 +31,7 @@ To see a finished deck first, open the repository's [`example-vault/`](example-v
 - **Native modes untouched**: Source, Live Preview and Reading keep Obsidian's behaviour. Slides mode is the plugin's only surface.
 - **One property, `deck`**: each slide links to the next, so the chain is the deck. Page numbers are computed, never stored.
 - **Slides bar**: configurable property columns, ◀ ▶ buttons and the page number.
-- **Slides panel**: a sidebar list of the whole deck. Create, delete and drag slides to reorder them.
+- **Slides panel**: a sidebar list of the whole deck. Create, drag to reorder, or remove slides while keeping the notes. Deleting files always requires confirmation. Navigation shortcuts work only in Slides mode.
 - **Presenting**: park the caret, hide the mouse pointer, and copy a layout-aware prompt for an AI assistant.
 - **Context-aware commands**: each command appears in the palette only where it applies.
 

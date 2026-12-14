@@ -16,6 +16,12 @@ The 1.1.1 and 1.1.2 sections were condensed when these rules were adopted; the G
 
 ## [Unreleased]
 
+### Changed
+
+- Remove slides from a deck without losing their notes. Deleting files always asks for confirmation.
+- Page shortcuts run only in Slides mode and stay idle during text composition.
+- Deck edits stop on unsafe links, qualify duplicate names and attempt to restore prior links after a write failure.
+
 ## [1.1.3] - 2026-12-14
 
 ### Changed

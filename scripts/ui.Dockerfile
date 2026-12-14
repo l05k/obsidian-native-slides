@@ -11,7 +11,9 @@ WORKDIR /home/node/project
 COPY --chown=node ["example-vault/Welcome.md", "example-vault/Make it yours.md", "example-vault/Grow the Deck.md", "example-vault/demo-image.png", "example-vault/"]
 COPY --chown=node example-vault/.obsidian/plugins/native-slides/data.json main.js manifest.json styles.css example-vault/.obsidian/plugins/native-slides/
 COPY scripts/vault-cdp.mjs scripts/check-slides-chrome.mjs scripts/test-ui.mjs scripts/
+COPY .npm-cache/ui/*-theme.css /tmp/
+COPY .npm-cache/ui/noto.ttf /usr/local/share/fonts/
 USER node
 RUN mkdir /tmp/shots
 ENV NS_ALLOW_FOCUSED_WINDOW=1 NS_XVFB=1
-CMD ["timeout", "100", "xvfb-run", "-a", "-s", "-screen 0 1440x1000x24", "node", "scripts/test-ui.mjs"]
+CMD ["timeout", "180", "xvfb-run", "-a", "-s", "-screen 0 1440x1000x24", "node", "scripts/test-ui.mjs"]

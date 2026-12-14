@@ -113,10 +113,12 @@ Run `npm run test:ui` from the repository root with Node 24, curl and a running 
 bundle and verifies the Obsidian 1.14.5 archive cached in `.npm-cache/ui/`. The first run downloads
 it. The ordinary `npm run verify` needs no Docker engine.
 
+The first run also caches checksum-pinned Minimal and Blue Topaz CSS and a Noto Sans SC subset for the Chinese fixture. The isolated suite checks split panes at two widths with each stylesheet and the default theme, navigation during composition, detachment and reordering.
+
 `scripts/run-ui.mjs` builds a local image and starts an offline container without host mounts or
 published ports. Inside it, `scripts/test-ui.mjs` opens a disposable copy of the example vault in
 Xvfb and confirms trust only there. Native Slides is the only installed community plugin.
-The runner removes the container and prints a temporary directory for the four PNGs.
+The runner removes the container and prints a temporary directory for the screenshots.
 
 The check requires visible backlinks before presentation, a zero-height panel with a laid-out card
 and bar during presentation, and a matching panel screenshot after exit. It also compares full

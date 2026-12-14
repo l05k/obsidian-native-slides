@@ -59,7 +59,7 @@ export class NativeSlidesSettingTab extends PluginSettingTab {
       },
       {
         name: "Auto-enter slides mode",
-        desc: "Open deck notes directly in Slides mode. Leave off to enter manually with the Toggle Slides Mode command (Mod+Shift+E) or the previous/next page hotkeys.",
+        desc: "Open deck notes directly in Slides mode. Leave off to enter manually with the Toggle Slides Mode command (Mod+Shift+E).",
         control: { key: "autoEnterSlides", type: "toggle" },
       },
       {
@@ -78,13 +78,8 @@ export class NativeSlidesSettingTab extends PluginSettingTab {
         control: { key: "barProperties", type: "text", placeholder: "E.g. University, date" },
       },
       {
-        name: "Confirm slide deletion",
-        desc: "Ask for confirmation before deleting slides from the slides panel's right-click menu. Deletion moves slides to the trash.",
-        control: { key: "confirmDeleteSlides", type: "toggle" },
-      },
-      {
         name: "Navigation hotkeys",
-        desc: "Default: Previous page mod+shift+←, next page mod+shift+→. Rebind under settings → hotkeys.",
+        desc: "Slides mode only. Default: Previous page mod+shift+←, next page mod+shift+→. Rebind under settings → hotkeys.",
         action: () => {
           // Open Obsidian's hotkeys settings page (internal API; ignore failures)
           (
@@ -198,7 +193,7 @@ export class NativeSlidesSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Auto-enter slides mode")
       .setDesc(
-        "Open deck notes directly in Slides mode. Leave off to enter manually with the Toggle Slides Mode command (Mod+Shift+E) or the previous/next page hotkeys.",
+        "Open deck notes directly in Slides mode. Leave off to enter manually with the Toggle Slides Mode command (Mod+Shift+E).",
       )
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.autoEnterSlides).onChange(async (value) => {
@@ -251,21 +246,9 @@ export class NativeSlidesSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("Confirm slide deletion")
-      .setDesc(
-        "Ask for confirmation before deleting slides from the slides panel's right-click menu. Deletion moves slides to the trash.",
-      )
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.confirmDeleteSlides).onChange(async (value) => {
-          this.plugin.settings.confirmDeleteSlides = value;
-          await this.plugin.saveSettings();
-        }),
-      );
-
-    new Setting(containerEl)
       .setName("Navigation hotkeys")
       .setDesc(
-        "Default: Previous page mod+shift+←, next page mod+shift+→. Rebind under settings → hotkeys.",
+        "Slides mode only. Default: Previous page mod+shift+←, next page mod+shift+→. Rebind under settings → hotkeys.",
       )
       .addButton((button) =>
         button.setButtonText("Open hotkeys settings").onClick(() => {

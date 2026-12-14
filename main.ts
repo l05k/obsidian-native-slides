@@ -137,7 +137,12 @@ export default class NativeSlidesPlugin extends Plugin {
 
     // ── 5. Escape key exits Slides mode ─────────────────────────────────
     this.registerDomEvent(document, "keydown", (evt: KeyboardEvent) => {
-      if (evt.key === "Escape" && this.slidesMode && this.settings.escExitsSlides) {
+      if (
+        !evt.isComposing &&
+        evt.key === "Escape" &&
+        this.slidesMode &&
+        this.settings.escExitsSlides
+      ) {
         this.exitSlides();
       }
     });

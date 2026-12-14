@@ -9,7 +9,7 @@
 笔记在**源码模式**与**实时预览**下保持完全可读。插件从不改写、重排或在笔记内容中
 注入任何标记——它只**读取**（通过 `metadataCache`）并**渲染 UI**（slides 栏、CSS 覆盖）。
 笔记正文一概不动；插件唯一会写的界面是 `deck` 这个 frontmatter 属性，且只由维护链的
-操作写入——Create Next Slide、Delete slide(s) 与移动幻灯片。它本身就是普通、可读的 YAML。
+操作写入——Create Next Slide、Remove from deck、Delete note 与移动幻灯片。它本身就是普通、可读的 YAML。
 
 ## 2. 对 properties 最小侵入
 
@@ -52,9 +52,9 @@
 - **隐藏笔记内属性面板**：`.markdown-source-view.mod-cm6.is-live-preview .metadata-container { display: none }`——属性改由 slides 栏展示
 - **套件解析**：`computeDeck()` 读取每页唯一的 next 链接 → 经 `deck` 反向索引回溯到链头 → 向前遍历整条链（有防环保护）→ 返回完整链 + 当前索引
 - **页号**：链中的位置，从 1 开始（链头 = 第 1 页）；不需要存储 `page-number`
-- **PPT 翻页**：`navigate()` 把按键排队，每次只走一步（等待一次打开完成），从原生模式触发时会先进入 Slides 模式
+- **PPT 翻页**：`navigate()` 把按键排队，每次只走一步（等待一次打开完成），翻页命令仅在放映时可用
 - **Slides 进入/退出**：`enterSlides()` 记录当前视图状态并强制切到 Live Preview；`exitSlides()` 精确还原该视图状态（Source / Live Preview / Reading）
-- **Create Next Slide**：`planCreateNext()`（纯逻辑核心）算出新文件名、新笔记的 `deck` 链接与改写方案；命令用 `vault.create` + `fileManager.processFrontMatter` 执行，并在编辑模式打开新笔记。仅 deck 笔记可用
+- **Create Next Slide**：`planCreateNext()`（纯逻辑核心）算出新文件名和新笔记的 `deck` 链接；命令用 `vault.create` + `fileManager.processFrontMatter` 执行，并在编辑模式打开新笔记。仅 deck 笔记可用
 - **Create New Slide**：`planCreateNew()`（纯逻辑核心）为新 deck 第一页命名（`untitled-slides`，防重名）；在"新笔记默认位置"以 `deck: []` 创建，其余一概不动。不属于任何 deck 的笔记、空白标签页可用
 - **Initialize slides with this note**：`planMakeFirstSlide()`（纯逻辑核心）以 `deckService.isMember` 把关；命令用 `fileManager.processFrontMatter` 写入 `deck: []`（其余属性原样），等 metadataCache 落盘后再自动进入 Slides 模式
 - **移动幻灯片（拖动、Move up/down）**：`planMove()`（纯逻辑核心）把「移动哪些、插到哪个间隙」算成要改写的 `deck`；`executeMove()` 写入

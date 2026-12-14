@@ -1,4 +1,4 @@
-import { ItemView, Menu, TFile, WorkspaceLeaf } from "obsidian";
+import { ItemView, Menu, Notice, TFile, WorkspaceLeaf } from "obsidian";
 import type NativeSlidesPlugin from "../main";
 import { ConfirmDeleteModal } from "./confirm-delete";
 import { PanelDrag } from "./panel-drag";
@@ -19,7 +19,7 @@ export const SLIDES_PANEL_VIEW = "native-slides-panel";
  *   - drag             → move the slide to a gap (the whole selection, when the
  *                        grabbed slide is part of one) — see src/panel-drag.ts
  *   - right-click      → context menu: Move up / Move down / Create next slide /
- *                        Delete slide(s)
+ *                        Remove from deck / Delete note(s)
  */
 export class SlidesPanelView extends ItemView {
   /** Chain signature of the currently rendered list */
@@ -257,7 +257,7 @@ export class SlidesPanelView extends ItemView {
     const plan = planMove(chain, moving, insertAt);
     if (!plan || plan.rewrites.length === 0) return; // nothing moved — write nothing
 
-    const applied = await this.runMove(plan);
+    const applied = await this.runMove(plan, chain);
     // A complete run re-bases the navigation session on the moved chain's
     // head. A failed one leaves a mixed order behind, and the head the session
     // entered may now sit mid-chain — forgetting the hint is what lets the next
@@ -267,10 +267,10 @@ export class SlidesPanelView extends ItemView {
   }
 
   /** Run a move with the panel's re-rendering held back for its duration */
-  private async runMove(plan: MovePlan): Promise<boolean> {
+  private async runMove(plan: MovePlan, chain: string[]): Promise<boolean> {
     this.writing = true;
     try {
-      return await this.plugin.deckService.executeMove(plan);
+      return await this.plugin.deckService.executeMove(plan, chain);
     } finally {
       this.writing = false;
     }
@@ -306,50 +306,58 @@ export class SlidesPanelView extends ItemView {
         .setIcon("plus")
         .onClick(() => void this.createNextAfter(f)),
     );
+    const snapshot = this.lastChain;
     menu.addItem((mi) =>
       mi
-        .setTitle(moving.length > 1 ? `Delete ${moving.length} slides` : "Delete slide")
+        .setTitle("Remove from deck")
+        .setIcon("unlink")
+        .onClick(() => this.runDeletion(moving, snapshot, false)),
+    );
+    menu.addSeparator();
+    menu.addItem((mi) =>
+      mi
+        .setTitle(moving.length === 1 ? "Delete note" : `Delete ${moving.length} notes`)
         .setIcon("trash")
-        .onClick(() => this.deleteSlides(moving)),
+        .onClick(() => {
+          const files = moving.map((path) => this.app.vault.getAbstractFileByPath(path));
+          new ConfirmDeleteModal(this.app, moving, () => {
+            if (
+              moving.some(
+                (path, i) => !files[i] || this.app.vault.getAbstractFileByPath(path) !== files[i],
+              )
+            ) {
+              new Notice("Native slides: files changed. Review the selection before deleting.");
+              return;
+            }
+            void this.runDeletion(moving, snapshot, true);
+          }).open();
+        }),
     );
     menu.showAtMouseEvent(e);
   }
 
   /** Create a slide after the right-clicked one (without opening it) */
   private async createNextAfter(f: TFile): Promise<void> {
-    const plan = this.plugin.deckService.planCreateNext(f);
-    if (!plan) return;
-    await this.plugin.deckService.executeCreateNext(f, plan, false);
+    await this.plugin.deckService.executeCreateNext(f, false);
     this.render();
   }
 
-  /** Confirm, then trash the given slides and splice them out of the chain */
-  private deleteSlides(paths: string[]): void {
-    if (paths.length === 0) return;
-    const run = (): void => void this.runDeletion(paths);
-
-    if (!this.plugin.settings.confirmDeleteSlides) {
-      run();
+  private async runDeletion(paths: string[], chain: string[], trash: boolean): Promise<void> {
+    const active = this.app.workspace.getActiveFile();
+    if (!chainEquals(chain, this.liveChain(active))) {
+      new Notice("Native slides: deck changed. Select the slides again.");
       return;
     }
-    const names = paths.map((p) => {
-      const f = this.app.vault.getAbstractFileByPath(p);
-      return f instanceof TFile ? f.basename : p;
-    });
-    new ConfirmDeleteModal(this.app, names, run, async () => {
-      this.plugin.settings.confirmDeleteSlides = false;
-      await this.plugin.saveSettings();
-    }).open();
-  }
-
-  private async runDeletion(paths: string[]): Promise<void> {
-    const activePath = this.app.workspace.getActiveFile()?.path ?? null;
+    const activePath = active?.path ?? null;
     const result = await this.plugin.deckService.executeDeleteSlides(
-      this.lastChain,
+      chain,
       new Set(paths),
       activePath,
+      trash,
     );
 
+    if (!result) return;
+    this.plugin.rememberDeckHead(null);
     for (const path of paths) this.selected.delete(path);
     if (this.anchor !== null && paths.includes(this.anchor)) this.anchor = null;
 
