@@ -165,6 +165,19 @@ try {
           (width === 1600 || title === "Compatibility") &&
           nested,
       );
+      // Probe the direction-specific rule synchronously on a detached copy of
+      // the row layout, outside CodeMirror's editable content.
+      if (theme === "kepano") {
+        const right = await cdp.eval(`(()=>{
+          const source=document.querySelector(".workspace-leaf.mod-active .markdown-source-view");
+          const sample=source.querySelector(".cm-sizer").cloneNode(true);
+          const row=sample.querySelector(".image-embed").closest(".cm-line");
+          row.dir="rtl";
+          source.append(sample);
+          try{return getComputedStyle(row).marginRight}finally{sample.remove()}
+        })()`);
+        assert.equal(right, "0px");
+      }
       const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });
       writeFileSync("/tmp/shots/" + theme + width + ".png", Buffer.from(data, "base64"));
       if (width === 1600)

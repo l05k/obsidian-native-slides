@@ -360,8 +360,8 @@ export default class NativeSlidesPlugin extends Plugin {
         live.chain.filter((path) => this.isDeckNote(vault.getFileByPath(path))),
       );
     const file = path ? vault.getFileByPath(path) : null;
-    this.presentation.saved = null;
     if (!file || !live) {
+      this.presentation.saved = null;
       new Notice("Native slides: the previous deck is no longer available");
       return;
     }
@@ -370,9 +370,15 @@ export default class NativeSlidesPlugin extends Plugin {
       // Open the verified file directly. A missing path must never create a note.
       this.autoEnteredPath = file.path;
       await workspace.getLeaf(false).openFile(file);
-      if (workspace.getActiveFile() === file) await this.enterSlidesForActive();
+      if (workspace.getActiveFile() !== file) return;
+      await this.enterSlidesForActive();
+      if (
+        workspace.getActiveFile() === file &&
+        this.slidesMode &&
+        this.presentation.saved === saved
+      )
+        this.presentation.saved = null;
     } catch (error) {
-      this.presentation.saved = saved;
       new Notice("Native slides: could not return to " + file.path + " (" + String(error) + ")");
     }
   }
