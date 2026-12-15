@@ -55,8 +55,8 @@ npm run check:scanner:css  # stylelint-config-obsidianmd over styles.css
   category**: they fire 134 errors on this stylesheet, and the scorecard shows none of them (only
   two of the nine are formatting Prettier owns). And `plugin/no-unsupported-browser-features` is
   pinned to `electron >= 30` — the scanner targets Obsidian 1.6.5 (its own baseline, the version the
-  scorecard names), which ships Electron 30 — so it reports `css-text-indent` on the list geometry.
-- **CSS warning budget**: `--max-warnings 13` covers seven `!important` overrides for inline styles, theme rules and cursor hiding (#133), five `:has()` selectors for adjacent line spacing (#135), and one compatibility warning for hanging list indentation (#134). Compare computed styles under Minimal and Blue Topaz before removing theme overrides.
+  scorecard names), which ships Electron 30.
+- **CSS warning budget** is `--max-warnings 2`. The remaining priorities hide the pointer and override inline editor padding. CodeMirror line decorations control neighbouring row gaps and hanging indents during Slides mode. They still use the editor's `text-indent` property with four CSS-defined offsets. Exiting removes the decorations. Run `npm run test:ui` for theme, wrapping, heading and presentation-return regressions.
 - **`.github/workflows/ci.yml`** runs both passes as its own `scanner` job, so a regression is
   caught on the pull request instead of on the plugin's store page. It is deliberately _not_ part of
   `npm run lint` — the two rule sets are tuned separately, and the scanner's set is not ours to

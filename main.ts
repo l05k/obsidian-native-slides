@@ -27,16 +27,17 @@
  *   - src/panel-drag.ts   the drag-to-move gesture behind the slides panel
  */
 
-import { MarkdownView, Plugin, TFile } from "obsidian";
+import { MarkdownView, Notice, Plugin, TFile } from "obsidian";
 import { createBar, navButton, syncTabBarHeight } from "./src/bar";
 import { registerCommands } from "./src/commands";
 import { DeckService } from "./src/deck-service";
 import { formatValue, deckFromHead, type DeckInfo } from "./src/deck";
-import { NavSession, sessionDeck } from "./src/nav";
+import { NavSession, PresentationReturn, sessionDeck } from "./src/nav";
 import { activeFrontmatter, currentMode, frontmatterOf, isLivePreview } from "./src/mode";
 import { SlidesPanelView, SLIDES_PANEL_VIEW } from "./src/panel";
 import { NativeSlidesSettingTab } from "./src/settings";
 import { DECK_KEY, DEFAULT_SETTINGS, SLIDES_THEMES, type NativeSlidesSettings } from "./src/types";
+import { SlideSpacing, slideSpacing } from "./src/spacing";
 import { clearChildren } from "./src/utils";
 
 export default class NativeSlidesPlugin extends Plugin {
@@ -49,6 +50,7 @@ export default class NativeSlidesPlugin extends Plugin {
 
   /** Whether Slides mode is currently active (session state, not persisted) */
   private slidesMode = false;
+  private spacing = new SlideSpacing();
   /** View mode to restore when leaving Slides mode ("preview" | "source") */
   private exitMode: "preview" | "source" = "source";
   /** Whether the exit view was Source mode (true) vs Live Preview (false) */
@@ -61,11 +63,14 @@ export default class NativeSlidesPlugin extends Plugin {
   private tabBarHeight = 0;
   /** Queue behind prev / next / jump — see src/nav.ts (issue #110) */
   private nav!: NavSession;
+  readonly presentation = new PresentationReturn();
+
   /** Whether the mouse pointer is hidden for presenting (session state) */
   pointerHidden = false;
 
   async onload(): Promise<void> {
     await this.loadSettings();
+    this.registerEditorExtension(slideSpacing);
     this.deckService = new DeckService(this.app);
     this.nav = new NavSession({
       resolve: (path, head) => this.deckWithHead(path, head),
@@ -154,6 +159,7 @@ export default class NativeSlidesPlugin extends Plugin {
   }
 
   onunload(): void {
+    this.spacing.attach(null);
     this.bar?.remove();
     this.bar = null;
     document.body.classList.remove("native-slides-mode");
@@ -250,6 +256,7 @@ export default class NativeSlidesPlugin extends Plugin {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
     const file = this.app.workspace.getActiveFile();
     const content = view?.contentEl.querySelector<HTMLElement>(".cm-content");
+    this.spacing.attach(slides ? (content ?? null) : null);
     if (!content || !file) return;
 
     const src = this.settings.slidesTitle.trim();
@@ -336,6 +343,44 @@ export default class NativeSlidesPlugin extends Plugin {
     const file = this.app.workspace.getActiveFile();
     if (!file || !this.isDeckNote(file)) return;
     await this.enterSlides();
+  }
+
+  async returnToPresentation(): Promise<void> {
+    const saved = this.presentation.saved;
+    if (!saved) return;
+    const { vault, workspace } = this.app;
+    // Resolve from a surviving member, since the former head may have moved.
+    const anchor = saved.chain
+      .map((path) => vault.getFileByPath(path))
+      .find((file) => this.isDeckNote(file));
+    const live = anchor ? this.deckService.compute(anchor) : null;
+    const path =
+      live &&
+      this.presentation.target(
+        live.chain.filter((path) => this.isDeckNote(vault.getFileByPath(path))),
+      );
+    const file = path ? vault.getFileByPath(path) : null;
+    if (!file || !live) {
+      this.presentation.saved = null;
+      new Notice("Native slides: the previous deck is no longer available");
+      return;
+    }
+    try {
+      this.nav.setHead(live.chain[0]);
+      // Open the verified file directly. A missing path must never create a note.
+      this.autoEnteredPath = file.path;
+      await workspace.getLeaf(false).openFile(file);
+      if (workspace.getActiveFile() !== file) return;
+      await this.enterSlidesForActive();
+      if (
+        workspace.getActiveFile() === file &&
+        this.slidesMode &&
+        this.presentation.saved === saved
+      )
+        this.presentation.saved = null;
+    } catch (error) {
+      new Notice("Native slides: could not return to " + file.path + " (" + String(error) + ")");
+    }
   }
 
   /** Reveal the slides sidebar panel, creating it in the right sidebar if needed */
@@ -463,6 +508,8 @@ export default class NativeSlidesPlugin extends Plugin {
     this.syncImageLayoutClass(slides);
     this.updateInlineTitle(slides);
 
+    const deck = slides && file ? this.resolveDeck(file) : null;
+    this.presentation.update(file?.path ?? null, deck);
     const barVisible = slides && this.settings.showSlidesBar && !this.settings.barHidden;
     // When bar is hidden, set bottom padding to 0 so the card fills the full
     // window height. When visible, remove the override so CSS falls back to
@@ -479,7 +526,6 @@ export default class NativeSlidesPlugin extends Plugin {
     if (!file) return; // barVisible implies a file, but narrow for TypeScript
 
     const fm = activeFrontmatter(this.app);
-    const deck = this.resolveDeck(file);
     clearChildren(this.bar);
 
     // ── Left: previous / next buttons (both always shown inside a deck;

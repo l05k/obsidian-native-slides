@@ -129,6 +129,15 @@ export function registerCommands(plugin: NativeSlidesPlugin): void {
       await copyCapacityPrompt(plugin.app);
     },
   });
+  plugin.addCommand({
+    id: "ns-return",
+    name: "Return to presentation",
+    checkCallback: (checking) => {
+      if (!plugin.presentation.saved) return false;
+      if (!checking) void plugin.returnToPresentation();
+      return true;
+    },
+  });
   // Toggle Slides mode — the immersive card view (deck notes only)
   plugin.addCommand({
     id: "ns-toggle-slides",
