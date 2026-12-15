@@ -16,6 +16,8 @@ The 1.1.1 and 1.1.2 sections were condensed when these rules were adopted; the G
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-15
+
 ### Added
 
 - Use **Return to presentation** after following a link out of Slides mode. It returns to the same note or the nearest surviving slide if the deck changed. (#85)
