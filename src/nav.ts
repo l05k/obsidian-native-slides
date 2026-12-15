@@ -130,3 +130,27 @@ export class NavSession {
     }
   }
 }
+
+/** One session-only bookmark. Keep the old order solely for nearest-neighbour fallback. */
+export class PresentationReturn {
+  private presenting: DeckInfo | null = null;
+  saved: DeckInfo | null = null;
+
+  update(path: string | null, deck: DeckInfo | null) {
+    const previous = this.presenting;
+    if (previous && !deck && path && !previous.chain.includes(path)) this.saved = previous;
+    this.presenting = deck;
+  }
+
+  /** Prefer the same path, then the following slide on ties. */
+  target(live: string[]): string | null {
+    if (!this.saved) return null;
+    const { chain, index } = this.saved;
+    const members = new Set(live);
+    for (let distance = 0; distance < chain.length; distance++) {
+      if (members.has(chain[index + distance])) return chain[index + distance];
+      if (members.has(chain[index - distance])) return chain[index - distance];
+    }
+    return live[0] ?? null;
+  }
+}

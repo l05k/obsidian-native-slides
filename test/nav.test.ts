@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { computeDeck, deckFromHead, type DeckInfo } from "../src/deck";
-import { NavSession, sessionDeck, stepTarget, type NavIntent } from "../src/nav";
+import {
+  NavSession,
+  PresentationReturn,
+  sessionDeck,
+  stepTarget,
+  type NavIntent,
+} from "../src/nav";
 
 // ── a fake vault: notes hold at most one next link, like the real `deck` property
 
@@ -296,5 +302,27 @@ describe("NavSession", () => {
   it("remembers the head of the chain it walked", async () => {
     const run = await driveSession(four, "two", [next]);
     expect(run.head).toBe("one");
+  });
+});
+
+describe("Return to presentation", () => {
+  const chain = ["head", "middle", "tail"];
+  it("does not bookmark navigation or a deliberate exit", () => {
+    const session = new PresentationReturn();
+    session.update("head", { chain, index: 0 });
+    session.update("middle", { chain, index: 1 });
+    session.update("middle", null);
+    session.update("outside", null);
+    expect(session.saved).toBeNull();
+  });
+  it("keeps the last slide through nested link-outs and resolves by path", () => {
+    const session = new PresentationReturn();
+    session.update("middle", { chain, index: 1 });
+    session.update("outside", null);
+    session.update("further", null);
+    expect(session.target(["middle", "head", "tail"])).toBe("middle");
+    expect(session.target(["head", "tail"])).toBe("tail");
+    expect(session.target(["head"])).toBe("head");
+    expect(session.target([])).toBeNull();
   });
 });

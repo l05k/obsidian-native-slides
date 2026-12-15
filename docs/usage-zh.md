@@ -37,6 +37,7 @@ Slides 模式底部的栏显示已配置的属性、◀ ▶ 按钮与页号。
 
 - **Bar properties**（设置 → Bar properties）：逗号分隔的列表，如 `series, level, date`。每个值占一个等宽列，列之间的分隔条可拖拽调整宽度（宽度会保存）。留空表示没有属性列，缺失的属性会被静默跳过。属性列的排版与页号一致（都随 slides 栏高度缩放）；属性列为灰色弱化显示，页号保持醒目。
 - **翻页**：用 ◀ ▶，或用 **Previous page** / **Next page**（`Mod+Shift+←/→`，可在 设置 → 快捷键 中重新绑定）。快捷键仅在放映时生效。两个箭头始终显示，无法移动的那一个为浅灰色禁用态。页号默认隐藏，需在设置中选择 **Page number style**。
+- **Return to presentation**：跟随链接离开放映后，可继续浏览其他笔记，再从命令面板返回。仅在当前会话保留最近一次跳出的位置，成功返回后清除。按 Esc 或主动切换退出不会新增记录。重排后按原笔记路径定位，原页已移出或删除时选距离最近的保留页，等距时优先后一页。可自行绑定快捷键。
 - **断链**：`deck` 链接指向不存在的笔记时，slides 栏显示 ⚠ 警告标签。
 
 ## 创建幻灯片
@@ -74,6 +75,7 @@ Obsidian 1.13.0 及以上，各项设置都可被设置搜索索引。
 | 命令                             | 默认快捷键                    | 出现位置                           |
 | -------------------------------- | ----------------------------- | ---------------------------------- |
 | Toggle slides mode               | `Mod+Shift+E`                 | deck 笔记                          |
+| Return to presentation           | 无                            | 有可返回的放映记录时               |
 | Previous page / Next page        | `Mod+Shift+←` / `Mod+Shift+→` | Slides 模式                        |
 | Create next slide                | `Mod+Shift+N`                 | deck 笔记                          |
 | Create new slide                 | 无                            | 不属于 deck 的笔记                 |

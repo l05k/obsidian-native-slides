@@ -91,13 +91,11 @@ describe("theme line-width caps", () => {
   });
 
   it("pins the card title's own width and margins back to the card's column", () => {
-    // Only `margin-inline` is forced: Minimal declares it `!important` itself,
-    // and nothing but `!important` beats that. `width`/`max-width` win on
-    // specificity — this rule (0,9,1) outranks the theme's (0,5,0) — so they
-    // must not carry `!important` (issue #84), exactly like the container rule.
+    // Supply Minimal's own margin variable on the title only.
+    expect(flat).toMatch(/\.inline-title\s*\{[^{}]*?--content-margin:\s*0px/);
     expect(flat).toMatch(/\.inline-title\s*\{[^{}]*?[{;]\s*width\s*:\s*auto\s*;/);
     expect(flat).toMatch(/\.inline-title\s*\{[^{}]*?[{;]\s*max-width\s*:\s*none\s*;/);
-    expect(flat).toMatch(/\.inline-title\s*\{[^{}]*?[{;]\s*margin-inline\s*:\s*0\s*!important\s*;/);
+    expect(flat).toMatch(/\.inline-title\s*\{[^{}]*?[{;]\s*margin-inline\s*:\s*0\s*;/);
   });
 });
 

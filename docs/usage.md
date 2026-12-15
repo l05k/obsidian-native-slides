@@ -37,6 +37,7 @@ The bar at the bottom of Slides mode carries the configured properties, the ◀ 
 
 - **Bar properties** (Settings → Bar properties): a comma-separated list such as `series, level, date`. Each value fills an equal-width column; drag the dividers between columns to resize them (widths persist). Empty means no property columns, and missing properties are skipped silently. Column typography matches the page number (both scale with the bar height); columns render muted while the page number stays prominent.
 - **Navigation**: flip with ◀ ▶, or with **Previous page** / **Next page** (`Mod+Shift+←/→`, rebindable under Settings → Hotkeys). These commands work only in Slides mode. Both arrows always show; the one that cannot move is disabled and light gray. The page number stays hidden until **Page number style** is set in the settings.
+- **Return to presentation** remembers the last slide when a link takes you out of Slides mode. Browse further, then use the command palette to return. The single bookmark lasts until used or the plugin unloads. Escape and manual exits never create one. Reordering preserves the target by note path. If the slide was removed, the closest surviving neighbour wins, preferring the next slide on ties. Bind a shortcut if desired.
 - **Broken links**: if a `deck` link points to a note that does not exist, the bar shows a ⚠ warning chip.
 
 ## Creating slides
@@ -74,6 +75,7 @@ On Obsidian 1.13.0 and later every setting is searchable in Settings.
 | Command                          | Default hotkey                | Available                           |
 | -------------------------------- | ----------------------------- | ----------------------------------- |
 | Toggle slides mode               | `Mod+Shift+E`                 | deck notes                          |
+| Return to presentation           | none                          | after leaving a deck via a link     |
 | Previous page / Next page        | `Mod+Shift+←` / `Mod+Shift+→` | Slides mode                         |
 | Create next slide                | `Mod+Shift+N`                 | deck notes                          |
 | Create new slide                 | none                          | notes not in a deck                 |

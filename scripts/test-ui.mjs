@@ -81,6 +81,9 @@ await ready();
 const cdp = await connect();
 try {
   await cdp.open("Welcome");
+  const canReturn = () =>
+    cdp.eval('app.commands.commands["native-slides:ns-return"].checkCallback(true)');
+  assert.equal(await canReturn(), false);
   const check = () =>
     cdp.eval('app.commands.commands["native-slides:ns-next"].checkCallback(true)');
   assert.equal(await check(), false);
@@ -96,14 +99,15 @@ try {
   assert.equal(await check(), true);
   await toggle();
   await cdp.eval(`(async()=>{
- const file=await app.vault.create("Safety.md",'---\\ndeck: ["[[Safety B]]"]\\ntitle: Compatibility\\n---\\n# 中文 Markdown\\n- item\\n  - nested\\n\\n$x^2$\\n\\n| A | B |\\n|---|---|\\n| 1 | 2 |\\n\\n![[demo-image.png|80]]\\n');
+ const file=await app.vault.create("Safety.md",'---\\ndeck: ["[[Safety B]]"]\\ntitle: Compatibility\\n---\\n# 中文 Markdown\\n- item\\n  - nested\\n    - deeper\\n      - deepest long item with enough text to exercise wrapped lines inside narrow panes\\n    - back three\\n  - back two\\n- back one\\n\\n## Heading\\n$x^2$\\n\\n| A | B |\\n|---|---|\\n| 1 | 2 |\\n\\n![[demo-image.png|80]]\\n');
  await app.vault.create("Safety B.md",'---\\ndeck: ["[[Safety C]]"]\\nkeep: true\\n---\\nBody');
  await app.vault.create("Safety C.md",'---\\ndeck: []\\n---');
  return file.path;
  })()`);
   await cdp.open("Safety");
   await toggle();
-  await cdp.eval(`(async()=>{
+  const split = async () =>
+    cdp.eval(`(async()=>{
  const original=app.workspace.activeLeaf;
  const split=app.workspace.getLeaf("split","vertical");
  await split.openFile(app.vault.getAbstractFileByPath("Welcome.md"),{active:false});
@@ -115,7 +119,12 @@ try {
     await cdp.eval(
       `(()=>{document.querySelector("#test-theme")?.remove();const style=document.createElement("style");style.id="test-theme";style.textContent=${JSON.stringify(css)};document.head.append(style);return true})()`,
     );
-    for (const width of [1440, 760]) {
+    for (const width of [1600, 1440, 760]) {
+      if (width === 1440) await split();
+      if (width === 1600)
+        await cdp.eval(
+          '(()=>{const plugin=app.plugins.plugins["native-slides"];plugin.settings.slidesTitle="filename";plugin.refresh();return true})()',
+        );
       await cdp.assertVault();
       await cdp.send("Emulation.setDeviceMetricsOverride", {
         width,
@@ -132,6 +141,20 @@ try {
  return [card.width,card.height,card.left-pane.left,pane.right-card.right,body.dataset.slidesTitle,body.innerText.includes("nested")];
  })()`);
       console.log(theme, width, metrics);
+      const rows =
+        await cdp.eval(`Array.from(document.querySelectorAll(".workspace-leaf.mod-active .cm-line")).map(el=>{
+       const s=getComputedStyle(el),r=el.getBoundingClientRect();
+       return [el.textContent,r.x,r.y,r.width,r.height,s.paddingBottom,s.lineHeight,s.textIndent,s.paddingInlineStart];
+      })`);
+      writeFileSync("/tmp/shots/" + theme + width + ".json", JSON.stringify(rows));
+      for (const [level, offset] of [18.2, 38.6, 59, 79.4].entries()) {
+        assert.deepEqual(rows[level + 1].slice(7), ["-" + offset + "px", offset + "px"]);
+      }
+      assert.deepEqual(
+        rows.slice(4, 7).map((row) => row[5]),
+        ["4px", "4px", "4px"],
+      );
+      assert.equal(rows[8][6], "5.6px");
       const [w, h, l, r, title, nested] = metrics;
       assert.ok(
         w > 200 &&
@@ -139,20 +162,31 @@ try {
           l >= -1 &&
           r >= -1 &&
           Math.abs(l - r) < 24 &&
-          title === "Compatibility" &&
+          (width === 1600 || title === "Compatibility") &&
           nested,
       );
       const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });
       writeFileSync("/tmp/shots/" + theme + width + ".png", Buffer.from(data, "base64"));
+      if (width === 1600)
+        await cdp.eval(
+          '(()=>{const plugin=app.plugins.plugins["native-slides"];plugin.settings.slidesTitle="title";plugin.refresh();return true})()',
+        );
     }
+    await cdp.eval(
+      'app.workspace.getLeavesOfType("markdown").find(l=>l.view.file?.path==="Welcome.md").detach()',
+    );
+    await sleep(300);
   }
-  await cdp.eval(
-    'app.workspace.getLeavesOfType("markdown").find(l=>l.view.file?.path==="Welcome.md").detach()',
-  );
   await cdp.send("Emulation.clearDeviceMetricsOverride");
   await cdp.eval('document.querySelector("#test-theme").remove()');
   await toggle();
   assert.equal(await check(), false);
+  assert.equal(
+    await cdp.eval(
+      'document.querySelectorAll("[data-ns-gap],.cm-line[style*=--ns-list-offset]").length',
+    ),
+    0,
+  );
   const result = await cdp.eval(`(async()=>{
  const service=app.plugins.plugins["native-slides"].deckService;
  const a=app.workspace.getActiveFile();
@@ -189,6 +223,45 @@ try {
  })()`);
   assert.match(inserted[0], /Safety C-next/);
   assert.match(inserted[1], /\[\[Safety\]\]/);
+  assert.equal(await canReturn(), false);
+  await cdp.open("Make it yours");
+  await toggle();
+  await cdp.open("Safety B");
+  assert.equal(await check(), false);
+  assert.equal(await canReturn(), true);
+  await cdp.eval('app.commands.executeCommandById("native-slides:ns-return")');
+  await sleep(650);
+  assert.deepEqual(
+    await cdp.eval(
+      '[app.workspace.getActiveFile().path,document.querySelector(".native-slides-page")?.textContent]',
+    ),
+    ["Make it yours.md", "2"],
+  );
+  assert.equal(await check(), true);
+  assert.equal(await canReturn(), false);
+  await toggle();
+  await cdp.open("Welcome");
+  assert.equal(await canReturn(), false);
+
+  // Leave the middle of the scratch deck, detach it, and resume at its successor.
+  await cdp.open("Safety C-next");
+  await toggle();
+  await cdp.open("Safety B");
+  assert.equal(await canReturn(), true);
+  assert.equal(
+    await cdp.eval(`(async()=>{
+    const service=app.plugins.plugins["native-slides"].deckService;
+    const file=app.vault.getFileByPath("Safety C-next.md");
+    return !!await service.executeDeleteSlides(service.compute(file).chain,new Set([file.path]),null,false);
+  })()`),
+    true,
+  );
+  await sleep(500);
+  await cdp.eval('app.commands.executeCommandById("native-slides:ns-return")');
+  await sleep(650);
+  assert.equal(await cdp.eval("app.workspace.getActiveFile().path"), "Safety.md");
+  assert.equal(await check(), true);
+  await toggle();
   await cdp.open("Welcome");
 } finally {
   cdp.ws.close();

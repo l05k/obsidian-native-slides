@@ -599,20 +599,24 @@ body.native-slides-mode
   .workspace-leaf.mod-active
   .markdown-source-view.mod-cm6.is-live-preview
   .cm-line {
-  max-width: none; /* let the text fill the card width */
-  /* With "readable line width" on, app styling sizes every line for the
-     full-width editor (explicit width + negative right margin), which
-     pushes each line past the card's right border. Lines are plain blocks
-     inside the card. Both declarations are load-bearing only under a theme
-     that sets a line width: under Minimal, dropping `width` alone hands the
-     line to the theme's 920px box (measured: 1104px → 920px, shifted right,
-     `margin-left` 0 → 184px), while dropping `margin-right` alone changes
-     nothing because `width` still holds the line at the card's full width
-     (with both gone the 920px box is centred instead, 92px each side). Under
-     Obsidian's own theme and under Blue Topaz neither declaration moves
-     anything — so a probe on those alone reports them as removable. */
-  width: auto !important;
-  margin-right: 0 !important;
+  max-width: none;
+  /* Minimal sets both inline margins with priority. Its narrower image
+     rows must stay right-aligned within the card. */
+  margin-right: 0;
+
+  --content-margin: auto 0px;
+}
+body.native-slides-mode .workspace-leaf.mod-active .cm-line[dir="rtl"] {
+  --content-margin: 0px auto;
+}
+/* Match the theme's row width without changing its image max-width. */
+body.native-slides-mode
+  .workspace-leaf.mod-active
+  .markdown-source-view.mod-cm6.is-live-preview
+  .cm-sizer
+  .cm-content
+  .cm-line {
+  width: auto;
 }
 body.native-slides-mode
   .workspace-leaf.mod-active
@@ -685,28 +689,12 @@ body.native-slides-mode
   left: calc((100% - var(--ns-card-w, min(80vw, 100%))) / 2 + var(--ns-pad-x, 1em) / 1.4);
   right: calc((100% - var(--ns-card-w, min(80vw, 100%))) / 2 + var(--ns-pad-x, 1em) / 1.4);
   margin: 0;
-  /* Themes that style the readable line width restyle this element too, as a
-     line-width box of their own (Minimal: `width: var(--line-width)`,
-     `max-width: var(--max-width)`, `margin-inline: var(--content-margin)
-     !important`), which replaces the left/right box above with a 40rem box
-     centred on the sizer. The title's box IS the card's text column here, so
-     the width and the margins are pinned back to it. `width` and `max-width`
-     win on specificity alone — this selector (0,9,1) outranks the theme's
-     `.cm-sizer > .inline-title` (0,5,0), exactly as the container rule above
-     needs no `!important`; `margin-inline` is the one declaration that cannot,
-     because the theme's own is `!important` and only `!important` beats it. */
+
+  --content-margin: 0px;
+
   width: auto;
   max-width: none;
-  /* Load-bearing, and only under a theme: Minimal styles the readable line
-     width on this element too (`margin-inline: var(--content-margin)
-     !important`, with `--content-margin: auto`), and only `!important` beats
-     it. With the `width: auto` above holding the box between this rule's own
-     `left` and `right`, that `auto` would resolve to 0 either way — the box is
-     identical without the priority under Obsidian's own theme, Minimal and
-     Blue Topaz — so what this guards is the case where a theme's own `width`
-     wins and the box would otherwise re-centre, not a difference either
-     installed theme produces today. */
-  margin-inline: 0 !important;
+  margin-inline: 0;
   padding-top: calc(var(--ns-title-spacing, var(--p-spacing, 1rem)) / 1.4);
   padding-bottom: calc(var(--ns-title-rule-pad, 0px) / 1.4);
   font-family: var(--h1-font, inherit);
@@ -860,26 +848,13 @@ body.native-slides-mode
 body.native-slides-mode
   .workspace-leaf.mod-active
   .markdown-source-view.mod-cm6.is-live-preview
-  .cm-line.HyperMD-list-line-2:has(+ .cm-line.HyperMD-list-line-1),
-body.native-slides-mode
-  .workspace-leaf.mod-active
-  .markdown-source-view.mod-cm6.is-live-preview
-  .cm-line.HyperMD-list-line-3:has(+ .cm-line:not(.HyperMD-list-line-3, .HyperMD-list-line-4)),
-body.native-slides-mode
-  .workspace-leaf.mod-active
-  .markdown-source-view.mod-cm6.is-live-preview
-  .cm-line.HyperMD-list-line-4:has(+ .cm-line:not(.HyperMD-list-line-4)) {
-  /* No `!important`: it was load-bearing only while the row-pitch rule above
-     carried one of its own — importance beats specificity, so that rule used
-     to win this tie. With the pitch plain (this change) the tie is decided by
-     source order, and this rule is the later one (measured: `padding-bottom`
-     5.75px with and without the priority, under Obsidian's own theme, Minimal
-     and Blue Topaz). */
+  .cm-content
+  .cm-line.HyperMD-list-line[data-ns-gap="list"] {
   padding-bottom: 0.25em;
 }
 /* List geometry: pin every level to the wiki's measured text offsets
    (35 / 55.4 / 75.8 / … px from the card edge, −16.8px content offset).
-   !important beats the inline styles Obsidian's layout writes. */
+   CodeMirror consumes these offsets in its line decorations. */
 body.native-slides-mode .HyperMD-list-line-1 {
   --ns-list-offset: 1.1375em;
 }
@@ -891,13 +866,6 @@ body.native-slides-mode .HyperMD-list-line-3 {
 }
 body.native-slides-mode .HyperMD-list-line-4 {
   --ns-list-offset: 4.9625em;
-}
-body.native-slides-mode
-  .workspace-leaf.mod-active
-  .markdown-source-view.mod-cm6.is-live-preview
-  :is(.HyperMD-list-line-1, .HyperMD-list-line-2, .HyperMD-list-line-3, .HyperMD-list-line-4) {
-  padding-inline-start: var(--ns-list-offset) !important;
-  text-indent: calc(-1 * var(--ns-list-offset)) !important;
 }
 body.native-slides-mode
   .workspace-leaf.mod-active
@@ -928,7 +896,7 @@ body.native-slides-mode
 body.native-slides-mode
   .workspace-leaf.mod-active
   .markdown-source-view.mod-cm6.is-live-preview
-  .cm-line:has(> br):has(+ .HyperMD-header-1, + .HyperMD-header-2) {
+  .cm-line[data-ns-gap="heading"] {
   line-height: 0.35;
 }
 /* Body H1s get the same bottom rule as the card title (::before) */
