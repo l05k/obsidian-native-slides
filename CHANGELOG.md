@@ -16,6 +16,11 @@ The 1.1.1 and 1.1.2 sections were condensed when these rules were adopted; the G
 
 ## [Unreleased]
 
+### Fixed
+
+- Wrapped list items now follow Live Preview’s indentation, keeping continuation lines aligned with the first line of text.
+- The slides panel follows the configured title source and updates after edits. Hover over a title to see its file path. The settings now explain which titles can be edited and when filenames appear.
+
 ## [1.4.0] - 2026-12-16
 
 ### Added

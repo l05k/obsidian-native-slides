@@ -1,9 +1,6 @@
 import { PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
 import type NativeSlidesPlugin from "../main";
-import { SLIDES_THEMES } from "./types";
-
-const titleDescription =
-  "Use aliases for the first alias or title for the title property. Click either on the slide to edit it. Use filename to rename the note, another property for display only, or leave blank to hide the title.";
+import { SLIDES_THEMES, type NativeSlidesSettings } from "./types";
 
 /**
  * Settings tab: toggles the nav buttons, page number, auto-enter and bar
@@ -16,11 +13,11 @@ export class NativeSlidesSettingTab extends PluginSettingTab {
   }
 
   /** Declarative settings (Obsidian ≥ 1.13.0) — searchable by the settings modal. */
-  getSettingDefinitions(): SettingDefinitionItem[] {
+  getSettingDefinitions() {
     return [
       {
         name: "Style template",
-        desc: "Built-in look for the slides card and slides bar (border, background, shadow, bar styling). Every template adapts to light and dark themes.",
+        desc: "Choose how the slide and bottom bar look in light and dark mode.",
         control: {
           key: "slidesTheme",
           type: "dropdown",
@@ -29,22 +26,22 @@ export class NativeSlidesSettingTab extends PluginSettingTab {
       },
       {
         name: "Center images",
-        desc: "Images render centered on the slide as a card block exactly as tall as the picture. Turn off for Obsidian's usual behavior: images stay inline with the text (a small image and its caption sit on the same row).",
+        desc: "Center images on their own line. Turn off to keep small images beside text.",
         control: { key: "imageLayout", type: "toggle" },
       },
       {
         name: "Show slides bar",
-        desc: "Master toggle for the entire slides bar at the bottom of the window",
+        desc: "Show the bottom bar with navigation, page numbers and selected properties.",
         control: { key: "showSlidesBar", type: "toggle" },
       },
       {
         name: "Show previous/next buttons",
-        desc: "Show ◀ ▶ buttons on the left of the slides bar when the note belongs to a deck (has a `deck` property)",
+        desc: "Add arrows to the bottom bar to move between slides.",
         control: { key: "showNavButtons", type: "toggle" },
       },
       {
         name: "Page number style",
-        desc: 'Shown at the bottom-right. "n / total": 1-based over the whole deck chain (head slide = 1). "n": just the current page number. "none": hidden.',
+        desc: "Show the current page alone (3), with the total (3 / 10), or hide it.",
         control: {
           key: "pageNumberStyle",
           type: "dropdown",
@@ -57,32 +54,32 @@ export class NativeSlidesSettingTab extends PluginSettingTab {
       },
       {
         name: "Show progress bar",
-        desc: "Discrete clickable segments at the top of the slides bar -- one per slide, click to jump",
+        desc: "Show one segment per slide above the bottom bar. Click a segment to jump to that slide.",
         control: { key: "showProgress", type: "toggle" },
       },
       {
         name: "Auto-enter slides mode",
-        desc: "Open deck notes directly in Slides mode. Leave off to enter manually with the Toggle Slides Mode command (Mod+Shift+E).",
+        desc: "Start presenting when you open a deck note. Turn off to open it in the usual editor.",
         control: { key: "autoEnterSlides", type: "toggle" },
       },
       {
         name: "Escape exits slides mode",
-        desc: "Press escape to leave slides mode and return to the previous view",
+        desc: "Press Escape to return to the previous view. While editing a slide title, Escape cancels the edit.",
         control: { key: "escExitsSlides", type: "toggle" },
       },
       {
         name: "Slides title",
-        desc: titleDescription,
+        desc: "Enter “aliases” for the first alias (default) or “title” for the title property. Click the slide title to edit either. Enter “filename” to rename the note by editing its title. Other properties are read-only. Leave blank to hide the slide title. The panel uses the filename when no title is available.",
         control: { key: "slidesTitle", type: "text", placeholder: "Property name" },
       },
       {
         name: "Bar properties",
-        desc: "Comma-separated frontmatter property names to show in the slides bar (e.g. `university, short-title, date`). Each value fills an equal-width column; drag dividers to resize. Leave empty to show nothing.",
+        desc: "Enter property names separated by commas, for example “course, date”. Drag column dividers to resize. Leave blank to hide all properties.",
         control: { key: "barProperties", type: "text", placeholder: "E.g. University, date" },
       },
       {
         name: "Navigation hotkeys",
-        desc: "Slides mode only. Default: Previous page mod+shift+←, next page mod+shift+→. Rebind under settings → hotkeys.",
+        desc: "Change the shortcuts for the previous and next slide in hotkey settings.",
         action: () => {
           // Open Obsidian's hotkeys settings page (internal API; ignore failures)
           (
@@ -90,15 +87,11 @@ export class NativeSlidesSettingTab extends PluginSettingTab {
           ).setting?.openTabById?.("hotkeys");
         },
       },
-    ];
+    ] satisfies SettingDefinitionItem<keyof NativeSlidesSettings>[];
   }
 
   /** Persist control changes, then refresh the bar so the new setting applies. */
-  setControlValue(key: string, value: unknown): void {
-    void this.applyControlValue(key, value);
-  }
-
-  private async applyControlValue(key: string, value: unknown): Promise<void> {
+  async setControlValue(key: string, value: unknown): Promise<void> {
     (this.plugin.settings as unknown as Record<string, unknown>)[key] = value;
     await this.plugin.saveSettings();
     this.plugin.refresh();
@@ -109,155 +102,30 @@ export class NativeSlidesSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    new Setting(containerEl)
-      .setName("Style template")
-      .setDesc(
-        "Built-in look for the slides card and slides bar (border, background, shadow, bar styling). Every template adapts to light and dark themes.",
-      )
-      .addDropdown((dropdown) => {
-        for (const t of SLIDES_THEMES) dropdown.addOption(t.id, t.label);
-        dropdown.setValue(this.plugin.settings.slidesTheme).onChange(async (value) => {
-          this.plugin.settings.slidesTheme = value;
-          await this.plugin.saveSettings();
-          this.plugin.refresh();
-        });
-      });
-
-    new Setting(containerEl)
-      .setName("Center images")
-      .setDesc(
-        "Images render centered on the slide as a card block exactly as tall as the picture. Turn off for Obsidian's usual behavior: images stay inline with the text (a small image and its caption sit on the same row).",
-      )
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.imageLayout).onChange(async (value) => {
-          this.plugin.settings.imageLayout = value;
-          await this.plugin.saveSettings();
-          this.plugin.refresh();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName("Show slides bar")
-      .setDesc("Master toggle for the entire slides bar at the bottom of the window")
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.showSlidesBar).onChange(async (value) => {
-          this.plugin.settings.showSlidesBar = value;
-          await this.plugin.saveSettings();
-          this.plugin.refresh();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName("Show previous/next buttons")
-      .setDesc(
-        "Show ◀ ▶ buttons on the left of the slides bar when the note belongs to a deck (has a `deck` property)",
-      )
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.showNavButtons).onChange(async (value) => {
-          this.plugin.settings.showNavButtons = value;
-          await this.plugin.saveSettings();
-          this.plugin.refresh();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName("Page number style")
-      .setDesc(
-        'Shown at the bottom-right. "n / total": 1-based over the whole deck chain (head slide = 1). "n": just the current page number. "none": hidden.',
-      )
-      .addDropdown((dropdown) =>
-        dropdown
-          .addOptions({
-            fraction: "N / Total",
-            current: "N",
-            none: "None",
-          })
-          .setValue(this.plugin.settings.pageNumberStyle)
-          .onChange(async (value) => {
-            this.plugin.settings.pageNumberStyle = value as "fraction" | "current" | "none";
-            await this.plugin.saveSettings();
-            this.plugin.refresh();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName("Show progress bar")
-      .setDesc(
-        "Discrete clickable segments at the top of the slides bar -- one per slide, click to jump",
-      )
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.showProgress).onChange(async (value) => {
-          this.plugin.settings.showProgress = value;
-          await this.plugin.saveSettings();
-          this.plugin.refresh();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName("Auto-enter slides mode")
-      .setDesc(
-        "Open deck notes directly in Slides mode. Leave off to enter manually with the Toggle Slides Mode command (Mod+Shift+E).",
-      )
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.autoEnterSlides).onChange(async (value) => {
-          this.plugin.settings.autoEnterSlides = value;
-          await this.plugin.saveSettings();
-          this.plugin.refresh();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName("Escape exits slides mode")
-      .setDesc("Press escape to leave slides mode and return to the previous view")
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.escExitsSlides).onChange(async (value) => {
-          this.plugin.settings.escExitsSlides = value;
-          await this.plugin.saveSettings();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName("Slides title")
-      .setDesc(titleDescription)
-      .addText((text) =>
-        text
-          .setPlaceholder("Property name")
-          .setValue(this.plugin.settings.slidesTitle)
-          .onChange(async (value) => {
-            this.plugin.settings.slidesTitle = value;
-            await this.plugin.saveSettings();
-            this.plugin.refresh();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName("Bar properties")
-      .setDesc(
-        "Comma-separated frontmatter property names to show in the slides bar (e.g. `university, short-title, date`). Each value fills an equal-width column; drag dividers to resize. Leave empty to show nothing.",
-      )
-      .addText((text) =>
-        text
-          .setPlaceholder("E.g. University, date")
-          .setValue(this.plugin.settings.barProperties)
-          .onChange(async (value) => {
-            this.plugin.settings.barProperties = value;
-            await this.plugin.saveSettings();
-            this.plugin.refresh();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName("Navigation hotkeys")
-      .setDesc(
-        "Slides mode only. Default: Previous page mod+shift+←, next page mod+shift+→. Rebind under settings → hotkeys.",
-      )
-      .addButton((button) =>
-        button.setButtonText("Open hotkeys settings").onClick(() => {
-          // Open Obsidian's hotkeys settings page (internal API; ignore failures)
-          (
-            this.app as unknown as { setting?: { openTabById?: (id: string) => void } }
-          ).setting?.openTabById?.("hotkeys");
-        }),
-      );
+    // Keep labels, descriptions and choices identical across Obsidian versions.
+    for (const { name, desc, control, action } of this.getSettingDefinitions()) {
+      const row = new Setting(containerEl).setName(name).setDesc(desc);
+      if (action) {
+        row.addButton((button) => button.setButtonText("Open hotkeys settings").onClick(action));
+        continue;
+      }
+      const value = this.plugin.settings[control.key];
+      const save = (next: string | boolean) => this.setControlValue(control.key, next);
+      switch (control.type) {
+        case "toggle":
+          row.addToggle((toggle) => toggle.setValue(Boolean(value)).onChange(save));
+          break;
+        case "dropdown":
+          row.addDropdown((dropdown) =>
+            dropdown.addOptions(control.options).setValue(String(value)).onChange(save),
+          );
+          break;
+        case "text":
+          row.addText((text) =>
+            text.setPlaceholder(control.placeholder).setValue(String(value)).onChange(save),
+          );
+          break;
+      }
+    }
   }
 }

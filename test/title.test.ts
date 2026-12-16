@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { titleText, writeTitle } from "../src/title";
+import { panelTitle, titleText, writeTitle } from "../src/title";
 import { loadPreferences } from "../src/types";
 
 describe("slide title preferences", () => {
@@ -42,5 +42,19 @@ describe("editable slide properties", () => {
   it("keeps non-text and multiline properties read-only", () => {
     for (const value of [true, 42, ["Title"], "a\nb", {}])
       expect(titleText("title", value)).toBeUndefined();
+  });
+});
+
+describe("slides panel labels", () => {
+  it("uses the first alias, title or custom property", () => {
+    expect(panelTitle("aliases", ["目录", "Contents"], "stamp")).toBe("目录");
+    expect(panelTitle("title", "Overview", "stamp")).toBe("Overview");
+    expect(panelTitle("chapter", 3, "stamp")).toBe("3");
+  });
+  it("identifies hidden or untitled slides by filename", () => {
+    expect(panelTitle("", "unused", "stamp")).toBe("stamp");
+    expect(panelTitle("filename", "ignored", "stamp")).toBe("stamp");
+    expect(panelTitle("aliases", [], "stamp")).toBe("stamp");
+    expect(panelTitle("title", undefined, "stamp")).toBe("stamp");
   });
 });

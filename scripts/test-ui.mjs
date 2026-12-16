@@ -99,7 +99,7 @@ try {
   assert.equal(await check(), true);
   await toggle();
   await cdp.eval(`(async()=>{
- const file=await app.vault.create("Safety.md",'---\\ndeck: ["[[Safety B]]"]\\ntitle: Compatibility\\naliases: [First, Keep]\\n---\\n# 中文 Markdown\\n- item\\n  - nested\\n    - deeper\\n      - deepest long item with enough text to exercise wrapped lines inside narrow panes\\n    - back three\\n  - back two\\n- back one\\n\\n## Heading\\n$x^2$\\n\\n| A | B |\\n|---|---|\\n| 1 | 2 |\\n\\n![[demo-image.png|80]]\\n');
+ const file=await app.vault.create("Safety.md",'---\\ndeck: ["[[Safety B]]"]\\ntitle: Compatibility\\naliases: [First, Keep]\\n---\\n# 中文 Markdown\\n- item\\n    - nested\\n        - Production ready by formal verification, model checking, deterministic simulation, fuzzing, and lots of testing.\\n            - deepest long item with enough text to exercise wrapped lines inside narrow panes\\n        - back three\\n    - back two\\n- back one\\n\\n## Heading\\n$x^2$\\n\\n| A | B |\\n|---|---|\\n| 1 | 2 |\\n\\n![[demo-image.png|80]]\\n');
  await app.vault.create("Safety B.md",'---\\ndeck: ["[[Safety C]]"]\\nkeep: true\\n---\\nBody');
  await app.vault.create("Safety C.md",'---\\ndeck: []\\n---');
  return file.path;
@@ -169,7 +169,7 @@ try {
   for (const theme of ["default", "kepano", "PKM-er"]) {
     const css = theme === "default" ? "" : readFileSync("/tmp/" + theme + "-theme.css", "utf8");
     await cdp.eval(
-      `(()=>{document.querySelector("#test-theme")?.remove();const style=document.createElement("style");style.id="test-theme";style.textContent=${JSON.stringify(css)};document.head.append(style);return true})()`,
+      `(()=>{document.querySelector("#test-theme")?.remove();const style=document.createElement("style");style.id="test-theme";style.textContent=${JSON.stringify(css)};document.head.append(style);app.workspace.trigger("css-change");return true})()`,
     );
     for (const width of [1600, 1440, 760]) {
       if (width === 1440) await split();
@@ -199,8 +199,19 @@ try {
        return [el.textContent,r.x,r.y,r.width,r.height,s.paddingBottom,s.lineHeight,s.textIndent,s.paddingInlineStart];
       })`);
       writeFileSync("/tmp/shots/" + theme + width + ".json", JSON.stringify(rows));
-      for (const [level, offset] of [18.2, 38.6, 59, 79.4].entries()) {
-        assert.deepEqual(rows[level + 1].slice(7), ["-" + offset + "px", offset + "px"]);
+      if (width !== 1600) {
+        // Measure actual soft wraps, including the user's four-space indentation.
+        const starts = await cdp.eval(`(()=>{
+          const row=document.querySelector(".workspace-leaf.mod-active .HyperMD-list-line-3");
+          const nodes=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);
+          let text;
+          while(text=nodes.nextNode()) if(text.nodeValue.includes("Production")) break;
+          const range=document.createRange();
+          range.selectNodeContents(text);
+          return Array.from(range.getClientRects(),r=>r.left);
+        })()`);
+        console.log("Wrap starts", starts);
+        assert.ok(starts.length > 1 && starts.every((x) => Math.abs(x - starts[0]) <= 1));
       }
       assert.deepEqual(
         rows.slice(4, 7).map((row) => row[5]),
@@ -264,12 +275,7 @@ try {
   await cdp.eval('document.querySelector("#test-theme").remove()');
   await toggle();
   assert.equal(await check(), false);
-  assert.equal(
-    await cdp.eval(
-      'document.querySelectorAll("[data-ns-gap],.cm-line[style*=--ns-list-offset]").length',
-    ),
-    0,
-  );
+  assert.equal(await cdp.eval('document.querySelectorAll("[data-ns-gap]").length'), 0);
   const result = await cdp.eval(`(async()=>{
  const service=app.plugins.plugins["native-slides"].deckService;
  const a=app.workspace.getActiveFile();
@@ -371,11 +377,46 @@ try {
     ["第二套目录"],
   );
   await toggle();
-  await setTitle("title");
+  await cdp.eval('app.plugins.plugins["native-slides"].activateSlidesPanel()');
+  await sleep(350);
+  assert.deepEqual(await cdp.order(), ["Safety C", "目录"]);
+  const changeSource = (key) =>
+    cdp.eval(
+      `app.setting.pluginTabs.find(tab=>tab.id==="native-slides").setControlValue("slidesTitle",${JSON.stringify(key)})`,
+    );
+  await changeSource("title");
+  assert.deepEqual(await cdp.order(), ["Safety C", "Compatibility"]);
+  await changeSource("");
+  assert.deepEqual(await cdp.order(), ["Safety C", "Safety"]);
+  await changeSource("aliases");
+  await cdp.eval(
+    'app.fileManager.processFrontMatter(app.vault.getFileByPath("Safety C.md"), fm=>{fm.aliases=["目录"]})',
+  );
+  await sleep(450);
+  assert.deepEqual(await cdp.order(), ["目录", "目录"]);
+  assert.deepEqual(
+    await cdp.eval(
+      'Array.from(document.querySelectorAll(".native-slides-panel-item"),el=>el.title)',
+    ),
+    ["Safety C.md", "Safety.md"],
+  );
+  await cdp.open("Safety");
+  await toggle();
+  await editTitle("目录", "新版目录", "Enter");
+  assert.deepEqual(await cdp.order(), ["目录", "新版目录"]);
+  await toggle();
+  await changeSource("title");
+  console.log("Panel sync passed");
+  await cdp.eval('app.workspace.getLeavesOfType("native-slides-panel")[0].detach();true');
+  await sleep(500);
+  assert.deepEqual(await cdp.order(), []);
+  console.log("Panel closed");
+  await cdp.eval("app.workspace.rightSplit.collapse();true");
   await cdp.open("Welcome");
 } finally {
   cdp.ws.close();
 }
 
+console.log("Checking backlinks");
 process.argv.push("--out", "/tmp/shots");
 await import("./check-slides-chrome.mjs");

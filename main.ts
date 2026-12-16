@@ -492,10 +492,17 @@ export default class NativeSlidesPlugin extends Plugin {
     await this.saveSettings();
   }
 
+  private panelSource = "";
+
   /** Decide what the slides bar shows, then re-render it */
   refresh(): void {
     if (!this.bar) return;
     this.applyThemeClass();
+    if (this.panelSource !== this.settings.slidesTitle) {
+      this.panelSource = this.settings.slidesTitle;
+      for (const { view } of this.app.workspace.getLeavesOfType(SLIDES_PANEL_VIEW))
+        if (view instanceof SlidesPanelView) view.refreshTitles();
+    }
 
     const file = this.app.workspace.getActiveFile();
     const mode = currentMode(this.app);
