@@ -16,9 +16,11 @@ The 1.1.1 and 1.1.2 sections were condensed when these rules were adopted; the G
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-16
+
 ### Fixed
 
-- In Slides mode, adding an image to a list item no longer shifts its bullet and text to the right in Minimal.
+- In Slides mode, adding an image to a list item no longer shifts its bullet and text to the right in Minimal. (#165)
 
 ## [1.4.1] - 2026-12-16
 
