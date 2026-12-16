@@ -1,6 +1,6 @@
 {
   "name": "native-slides",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Slides mode for Obsidian deck notes: an immersive, editable card view with a slides bar for properties and PPT-style deck navigation — one `deck` property drives prev/next and auto-computed page numbers.",
   "main": "main.js",
   "scripts": {

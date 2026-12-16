@@ -16,18 +16,20 @@ The 1.1.1 and 1.1.2 sections were condensed when these rules were adopted; the G
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-16
+
 ### Added
 
-- Edit the first alias or the `title` property directly on a slide. Enter or clicking away saves, and Escape cancels.
+- Edit the first alias or the `title` property directly on a slide. Enter or clicking away saves, and Escape cancels. (#161)
 
 ### Changed
 
-- Slides now use the first alias as the default title. Existing empty settings switch to this default once. Clear the setting again to hide titles.
-- New slides use local timestamps (`YYYYMMDDHHmmss`) as filenames so separate decks can share titles. If the name is taken, retry after a second.
+- Slides now use the first alias as the default title. Existing empty settings switch to this default once. Clear the setting again to hide titles. (#161)
+- New slides use local timestamps (`YYYYMMDDHHmmss`) as filenames so separate decks can share titles. If the name is taken, retry after a second. (#161)
 
 ### Fixed
 
-- **Center images** now centres images on the slide when a theme such as Minimal narrows the image row. Previously they appeared to the right of centre.
+- **Center images** now centres images on the slide when a theme such as Minimal narrows the image row. Previously they appeared to the right of centre. (#160)
 
 ## [1.3.0] - 2026-12-15
 
