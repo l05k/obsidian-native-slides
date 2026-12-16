@@ -36,7 +36,15 @@ import { NavSession, PresentationReturn, sessionDeck } from "./src/nav";
 import { activeFrontmatter, currentMode, frontmatterOf, isLivePreview } from "./src/mode";
 import { SlidesPanelView, SLIDES_PANEL_VIEW } from "./src/panel";
 import { NativeSlidesSettingTab } from "./src/settings";
-import { DECK_KEY, DEFAULT_SETTINGS, SLIDES_THEMES, type NativeSlidesSettings } from "./src/types";
+import { titleText } from "./src/title";
+import { SlideTitle } from "./src/title-input";
+import {
+  loadPreferences,
+  DECK_KEY,
+  DEFAULT_SETTINGS,
+  SLIDES_THEMES,
+  type NativeSlidesSettings,
+} from "./src/types";
 import { SlideSpacing, slideSpacing } from "./src/spacing";
 import { clearChildren } from "./src/utils";
 
@@ -50,6 +58,7 @@ export default class NativeSlidesPlugin extends Plugin {
 
   /** Whether Slides mode is currently active (session state, not persisted) */
   private slidesMode = false;
+  private titleInput = new SlideTitle();
   private spacing = new SlideSpacing();
   /** View mode to restore when leaving Slides mode ("preview" | "source") */
   private exitMode: "preview" | "source" = "source";
@@ -132,7 +141,11 @@ export default class NativeSlidesPlugin extends Plugin {
         const view = this.app.workspace.getActiveViewOfType(MarkdownView);
         if (!view) return;
         const el = evt.target;
-        if (el instanceof HTMLElement && view.contentEl.contains(el)) {
+        if (
+          el instanceof HTMLElement &&
+          !el.matches(".native-slides-title") &&
+          view.contentEl.contains(el)
+        ) {
           if (el.scrollTop !== 0) el.scrollTop = 0;
           if (el.scrollLeft !== 0) el.scrollLeft = 0;
         }
@@ -159,6 +172,7 @@ export default class NativeSlidesPlugin extends Plugin {
   }
 
   onunload(): void {
+    this.titleInput.clear();
     this.spacing.attach(null);
     this.bar?.remove();
     this.bar = null;
@@ -172,7 +186,7 @@ export default class NativeSlidesPlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     const data = (await this.loadData()) as Partial<NativeSlidesSettings> | null;
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, data ?? {});
+    this.settings = loadPreferences(data);
   }
 
   async saveSettings(): Promise<void> {
@@ -246,18 +260,12 @@ export default class NativeSlidesPlugin extends Plugin {
     );
   }
 
-  /**
-   * Render the card title per the `slidesTitle` setting. "filename" restyles
-   * the native inline title into the card title (still editable — typing
-   * renames the note); "" shows nothing; any other value names a frontmatter
-   * property rendered read-only via the ::before pseudo-element.
-   */
   private updateInlineTitle(slides: boolean): void {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
     const file = this.app.workspace.getActiveFile();
     const content = view?.contentEl.querySelector<HTMLElement>(".cm-content");
     this.spacing.attach(slides ? (content ?? null) : null);
-    if (!content || !file) return;
+    if (!view || !content || !file) return this.titleInput.clear();
 
     const src = this.settings.slidesTitle.trim();
 
@@ -273,15 +281,19 @@ export default class NativeSlidesPlugin extends Plugin {
     else sourceView?.removeAttribute("data-ns-inline-title");
     content.toggleAttribute("data-slides-title-native", nativeTitle);
 
-    // Property-backed titles render read-only via the ::before pseudo-element
-    // (no editing surface — the properties panel is hidden in Slides mode).
-    let text: string | null = null;
-    if (slides && src && src !== "filename") {
-      const fm = frontmatterOf(this.app, file);
-      const v = fm?.[src];
-      if (v != null) text = formatValue(v);
+    const key = slides && !nativeTitle ? src : "";
+    const value = key ? frontmatterOf(this.app, file)?.[key] : null;
+    const editable = titleText(key, value);
+    const sizer = content.closest<HTMLElement>(".cm-sizer");
+    if (editable !== undefined && sizer) {
+      this.titleInput.show(view, file, sizer, key, editable);
+      content.setAttribute("data-slides-title", editable);
+      content.toggleAttribute("data-slides-editable", true);
+      return;
     }
-
+    this.titleInput.clear();
+    content.removeAttribute("data-slides-editable");
+    const text = value == null ? "" : formatValue(value);
     if (text) content.setAttribute("data-slides-title", text);
     else content.removeAttribute("data-slides-title");
   }

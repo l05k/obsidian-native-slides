@@ -54,8 +54,8 @@
 - **页号**：链中的位置，从 1 开始（链头 = 第 1 页）；不需要存储 `page-number`
 - **PPT 翻页**：`navigate()` 把按键排队，每次只走一步（等待一次打开完成），翻页命令仅在放映时可用
 - **Slides 进入/退出**：`enterSlides()` 记录当前视图状态并强制切到 Live Preview；`exitSlides()` 精确还原该视图状态（Source / Live Preview / Reading）
-- **Create Next Slide**：`planCreateNext()`（纯逻辑核心）算出新文件名和新笔记的 `deck` 链接；命令用 `vault.create` + `fileManager.processFrontMatter` 执行，并在编辑模式打开新笔记。仅 deck 笔记可用
-- **Create New Slide**：`planCreateNew()`（纯逻辑核心）为新 deck 第一页命名（`untitled-slides`，防重名）；在"新笔记默认位置"以 `deck: []` 创建，其余一概不动。不属于任何 deck 的笔记、空白标签页可用
+- **Create Next Slide**：`planSlide()`（纯逻辑核心）算出新文件名和新笔记的 `deck` 链接；命令用 `vault.create` + `fileManager.processFrontMatter` 执行，并在编辑模式打开新笔记。仅 deck 笔记可用
+- **Create New Slide**：`planSlide()`（纯逻辑核心）为新 deck 第一页命名（`YYYYMMDDHHmmss`，重名停止创建）；在"新笔记默认位置"以 `deck: []` 创建，其余一概不动。不属于任何 deck 的笔记、空白标签页可用
 - **Initialize slides with this note**：`planMakeFirstSlide()`（纯逻辑核心）以 `deckService.isMember` 把关；命令用 `fileManager.processFrontMatter` 写入 `deck: []`（其余属性原样），等 metadataCache 落盘后再自动进入 Slides 模式
 - **移动幻灯片（拖动、Move up/down）**：`planMove()`（纯逻辑核心）把「移动哪些、插到哪个间隙」算成要改写的 `deck`；`executeMove()` 写入
 - **Slides 面板滚动**：条目挂在 Obsidian 自己会滚动的 view content 里（`min-height: 0` 使其可收缩）；deck 高于侧边栏时在面板内部滚动而不是被裁切——拖动到面板边缘时滚动的正是它

@@ -2,6 +2,9 @@ import { PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian"
 import type NativeSlidesPlugin from "../main";
 import { SLIDES_THEMES } from "./types";
 
+const titleDescription =
+  "Use aliases for the first alias or title for the title property. Click either on the slide to edit it. Use filename to rename the note, another property for display only, or leave blank to hide the title.";
+
 /**
  * Settings tab: toggles the nav buttons, page number, auto-enter and bar
  * visibility. Declarative definitions (Obsidian ≥ 1.13.0, searchable in the
@@ -69,8 +72,8 @@ export class NativeSlidesSettingTab extends PluginSettingTab {
       },
       {
         name: "Slides title",
-        desc: "Frontmatter property to show as the card title (H1). Leave empty for none; type `filename` to use the file name — that title is editable (renames the note); property-backed titles are read-only (edit the property outside slides mode).",
-        control: { key: "slidesTitle", type: "text", placeholder: "E.g. Title" },
+        desc: titleDescription,
+        control: { key: "slidesTitle", type: "text", placeholder: "Property name" },
       },
       {
         name: "Bar properties",
@@ -215,12 +218,10 @@ export class NativeSlidesSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Slides title")
-      .setDesc(
-        "Frontmatter property to show as the card title (H1). Leave empty for none; type `filename` to use the file name.",
-      )
+      .setDesc(titleDescription)
       .addText((text) =>
         text
-          .setPlaceholder("E.g. Title")
+          .setPlaceholder("Property name")
           .setValue(this.plugin.settings.slidesTitle)
           .onChange(async (value) => {
             this.plugin.settings.slidesTitle = value;

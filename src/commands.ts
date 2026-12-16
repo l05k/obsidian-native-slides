@@ -86,7 +86,7 @@ export function registerCommands(plugin: NativeSlidesPlugin): void {
     checkCallback: (checking) => {
       const file = plugin.app.workspace.getActiveFile();
       if (file && plugin.deckService.isMember(file)) return false;
-      if (!checking) void plugin.deckService.executeCreateNew(plugin.deckService.planCreateNew());
+      if (!checking) void plugin.deckService.executeCreateNew();
       return true;
     },
   });

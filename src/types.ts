@@ -32,6 +32,7 @@ export interface NativeSlidesSettings {
   escExitsSlides: boolean;
   /** Frontmatter property shown as the card title ("" = none, "filename" = file name) */
   slidesTitle: string;
+  aliasTitleMigrated: boolean;
   /** Style template id from SLIDES_THEMES (card + bar appearance) */
   slidesTheme: string;
   /** Comma-separated frontmatter property names for the slides bar (empty = none) */
@@ -54,7 +55,8 @@ export const DEFAULT_SETTINGS: NativeSlidesSettings = {
   barHidden: false,
   autoEnterSlides: false,
   escExitsSlides: true,
-  slidesTitle: "",
+  slidesTitle: "aliases",
+  aliasTitleMigrated: true,
   slidesTheme: "jyy",
   barProperties: "",
   barPropertyWidths: "",
@@ -63,3 +65,10 @@ export const DEFAULT_SETTINGS: NativeSlidesSettings = {
 
 /** Reserved frontmatter key driving deck navigation (never rendered as a chip) */
 export const DECK_KEY = "deck";
+
+export function loadPreferences(data: Partial<NativeSlidesSettings> | null) {
+  const settings = { ...DEFAULT_SETTINGS, ...data };
+  if (!data?.aliasTitleMigrated && !settings.slidesTitle.trim()) settings.slidesTitle = "aliases";
+  settings.aliasTitleMigrated = true;
+  return settings;
+}
