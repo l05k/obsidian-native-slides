@@ -99,7 +99,7 @@ try {
   assert.equal(await check(), true);
   await toggle();
   await cdp.eval(`(async()=>{
- const file=await app.vault.create("Safety.md",'---\\ndeck: ["[[Safety B]]"]\\ntitle: Compatibility\\naliases: [First, Keep]\\n---\\n# 中文 Markdown\\n- item\\n    - nested\\n        - Production ready by formal verification, model checking, deterministic simulation, fuzzing, and lots of testing.\\n            - deepest long item with enough text to exercise wrapped lines inside narrow panes\\n        - back three\\n    - back two\\n- back one\\n\\n## Heading\\n$x^2$\\n\\n| A | B |\\n|---|---|\\n| 1 | 2 |\\n\\n![[demo-image.png|80]]\\n');
+ const file=await app.vault.create("Safety.md",'---\\ndeck: ["[[Safety B]]"]\\ntitle: Compatibility\\naliases: [First, Keep]\\n---\\n# 中文 Markdown\\n- item\\n    - nested\\n        - Production ready by formal verification, model checking, deterministic simulation, fuzzing, and lots of testing.\\n            - deepest long item with enough text to exercise wrapped lines inside narrow panes\\n        - back three ![[demo-image.png|64]]\\n    - back two\\n- back one\\n\\n## Heading\\n$x^2$\\n\\n| A | B |\\n|---|---|\\n| 1 | 2 |\\n\\n![[demo-image.png|80]]\\n');
  await app.vault.create("Safety B.md",'---\\ndeck: ["[[Safety C]]"]\\nkeep: true\\n---\\nBody');
  await app.vault.create("Safety C.md",'---\\ndeck: []\\n---');
  return file.path;
@@ -199,20 +199,6 @@ try {
        return [el.textContent,r.x,r.y,r.width,r.height,s.paddingBottom,s.lineHeight,s.textIndent,s.paddingInlineStart];
       })`);
       writeFileSync("/tmp/shots/" + theme + width + ".json", JSON.stringify(rows));
-      if (width !== 1600) {
-        // Measure actual soft wraps, including the user's four-space indentation.
-        const starts = await cdp.eval(`(()=>{
-          const row=document.querySelector(".workspace-leaf.mod-active .HyperMD-list-line-3");
-          const nodes=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);
-          let text;
-          while(text=nodes.nextNode()) if(text.nodeValue.includes("Production")) break;
-          const range=document.createRange();
-          range.selectNodeContents(text);
-          return Array.from(range.getClientRects(),r=>r.left);
-        })()`);
-        console.log("Wrap starts", starts);
-        assert.ok(starts.length > 1 && starts.every((x) => Math.abs(x - starts[0]) <= 1));
-      }
       assert.deepEqual(
         rows.slice(4, 7).map((row) => row[5]),
         ["4px", "4px", "4px"],
@@ -228,9 +214,30 @@ try {
           (width === 1600 || title === "Compatibility") &&
           nested,
       );
+      // Compare actual text and bullet positions across third-level siblings.
+      const [starts, imageStarts, bulletDelta, embedWidth] = await cdp.eval(`(()=>{
+        const [plain,withImage]=document.querySelectorAll(".workspace-leaf.mod-active .HyperMD-list-line-3");
+        const bullet=row=>row.querySelector(".list-bullet").getBoundingClientRect().left;
+        const positions=(row,word)=>{
+          const nodes=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);
+          let text;
+          while(text=nodes.nextNode()) if(text.nodeValue.includes(word)) break;
+          const range=document.createRange();
+          range.selectNodeContents(text);
+          return Array.from(range.getClientRects(),r=>r.left);
+        };
+        return [positions(plain,"Production"),positions(withImage,"back three"),
+          bullet(withImage)-bullet(plain),withImage.querySelector(".image-embed img").getBoundingClientRect().width];
+      })()`);
+      console.log("List positions", theme, width, starts, imageStarts, bulletDelta);
+      if (width !== 1600) assert.ok(starts.length > 1);
+      assert.ok(starts.length && imageStarts.length);
+      assert.ok([...starts, ...imageStarts].every((x) => Math.abs(x - starts[0]) <= 1));
+      assert.ok(Math.abs(bulletDelta) <= 1);
+      assert.equal(embedWidth, 64);
       const [offset, imageWidth] = await cdp.eval(`(()=>{
         const card=document.querySelector(".workspace-leaf.mod-active .cm-content");
-        const image=card.querySelector(".image-embed img").getBoundingClientRect();
+        const image=card.querySelector(".cm-line:not(.HyperMD-list-line) .image-embed img").getBoundingClientRect();
         const bounds=card.getBoundingClientRect();
         return [(image.left+image.right-bounds.left-bounds.right)/2,image.width];
       })()`);
