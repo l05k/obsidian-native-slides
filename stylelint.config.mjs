@@ -20,16 +20,9 @@
  *    The package default (`electron >= 43`) is the version the config author
  *    developed against, but the scanner targets Obsidian 1.6.5 — its own
  *    baseline, the version the scorecard names — and 1.6.5 ships Electron 30.
- *    That target is what makes it report `css-text-indent` on the list
- *    geometry.
  *
- * The warnings this config still reports are tracked, one issue per rule:
- *   - `declaration-no-important`          -> #133
- *   - `selector-pseudo-class-disallowed-list` (`:has`) -> #135
- *   - `plugin/no-unsupported-browser-features` (`text-indent`) -> #134
- * `npm run check:scanner` uses a `--max-warnings` baseline of that count, so a
- * new warning fails CI; lower the baseline in the same PR that closes one of
- * those issues.
+ * The two remaining warnings are intentional priority overrides (#133).
+ * The scanner budget catches new warnings.
  */
 
 /** @type {import('stylelint').Config} */

@@ -89,7 +89,7 @@ Every hotkey is rebindable under Settings → Hotkeys. Most commands appear in t
 
 ## Slides panel
 
-The panel is a sidebar view that lists every slide of the active note's deck in chain order, numbered. Run **Show slides panel** or click the presentation ribbon icon. Clicking an entry opens that slide. The list follows the active note and stays in sync with deck edits.
+The panel is a sidebar view that lists every slide of the active note's deck in chain order, numbered. Run **Show slides panel** or click the presentation ribbon icon. Clicking an entry opens that slide. The panel follows **Slides title** and updates when you edit a title or change its source. With `aliases`, only the first alias appears. Missing or hidden titles fall back to the filename in the panel. Hover over matching titles to check their file paths.
 
 **Create, remove and delete.** Right-click for **Create next slide** to insert after that slide without opening the new note. **Remove from deck** reconnects the chain and clears only the selected notes' `deck` property. Files, text and other properties remain. **Delete note** additionally uses Obsidian's configured deletion behavior and always asks you to confirm the file paths.
 

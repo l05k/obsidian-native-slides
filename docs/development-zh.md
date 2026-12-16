@@ -50,7 +50,7 @@ npm run check:scanner:css  # 用 stylelint-config-obsidianmd 检查 styles.css
   并不显示这些类别；九条里只有两条是 Prettier 负责的格式化规则）；并把
   `plugin/no-unsupported-browser-features` 固定为 `electron >= 30` —— 扫描器的目标是 Obsidian
   1.6.5（它自己的基线，也就是评分卡上写的版本），对应 Electron 30。
-- **CSS 警告上限**为 `--max-warnings 2`。两处 `!important` 分别用于隐藏指针和覆盖编辑器的内联留白。放映时通过 CodeMirror 行装饰设置相邻行间距和悬挂缩进。缩进仍使用编辑器原有的 `text-indent` 属性，四级偏移量由 CSS 变量定义。退出后撤销装饰。运行 `npm run test:ui` 检查主题、列表换行、标题和返回放映。
+- **CSS 警告上限**为 `--max-warnings 2`。两处 `!important` 分别用于隐藏指针和覆盖编辑器的内联留白。放映时 CodeMirror 行装饰只设置相邻行间距，悬挂缩进交给实时预览计算。界面测试会比较嵌套列表首行和每个续行的文字起点。退出后撤销装饰。运行 `npm run test:ui` 检查主题、列表换行、标题和返回放映。
 - **`.github/workflows/ci.yml`** 把这两遍检查作为独立的 `scanner` job 运行，让回归在 pull request
   上就被抓到，而不是等到插件商店页面。它刻意**不**并入 `npm run lint` —— 两套规则各自调优，
   而且扫描器那套不是我们能改的。

@@ -1,6 +1,8 @@
 import { ItemView, Menu, Notice, TFile, WorkspaceLeaf } from "obsidian";
 import type NativeSlidesPlugin from "../main";
 import { ConfirmDeleteModal } from "./confirm-delete";
+import { frontmatterOf } from "./mode";
+import { panelTitle } from "./title";
 import { PanelDrag } from "./panel-drag";
 import { planMove, stepInsertAt, type MovePlan } from "./move";
 
@@ -25,7 +27,7 @@ export class SlidesPanelView extends ItemView {
   /** Chain signature of the currently rendered list */
   private lastChain: string[] = [];
   /** Rendered item elements, index-aligned with lastChain */
-  private items: { path: string; el: HTMLElement }[] = [];
+  private items: { path: string; el: HTMLElement; file: TFile; title: HTMLElement }[] = [];
   /** Currently selected slide paths (multi-select for Delete) */
   private selected = new Set<string>();
   /** Selection anchor for Shift+click range extension */
@@ -89,7 +91,7 @@ export class SlidesPanelView extends ItemView {
    * mousedown activates this leaf), and rebuilding the DOM mid-gesture
    * destroys the click target — which made opening a slide take two clicks
    * whenever the panel was not the active leaf. Unchanged chains only get
-   * their highlight updated, so item elements always survive.
+   * their labels and highlight updated, so item elements always survive.
    */
   private render(): void {
     // A gesture or a move owns the DOM: rebuilding the list mid-drag would
@@ -110,12 +112,19 @@ export class SlidesPanelView extends ItemView {
     // A dead anchor must not silently turn a Shift+click into a toggle
     if (this.anchor !== null && !chain.includes(this.anchor)) this.anchor = null;
 
-    if (!chainEquals(this.lastChain, chain)) {
-      this.rebuild(chain);
-    } else {
-      for (const it of this.items) it.el.classList.toggle("is-active", it.path === file?.path);
-    }
+    if (!chainEquals(this.lastChain, chain)) this.rebuild(chain);
+    for (const it of this.items) it.el.classList.toggle("is-active", it.path === file?.path);
+    this.refreshTitles();
     this.syncSelectionClasses();
+  }
+
+  refreshTitles() {
+    const key = this.plugin.settings.slidesTitle.trim();
+    for (const { title, file } of this.items) {
+      const value = key && key !== "filename" ? frontmatterOf(this.app, file)?.[key] : null;
+      const label = panelTitle(key, value, file.basename);
+      if (title.textContent !== label) title.setText(label);
+    }
   }
 
   /** The deck chain of `file`, limited to slides that exist right now */
@@ -138,27 +147,24 @@ export class SlidesPanelView extends ItemView {
 
     if (chain.length === 0) {
       const empty = root.createDiv({ cls: "native-slides-panel-empty" });
-      empty.setText(
-        "No slides deck — open a deck note, or run create next slide on any note to start one.",
-      );
+      empty.setText("Open a deck note or run “create new slide” to start a deck.");
       return;
     }
 
-    const activePath = this.app.workspace.getActiveFile()?.path;
     chain.forEach((path, i) => {
       const f = this.app.vault.getAbstractFileByPath(path);
       if (!(f instanceof TFile)) return;
       const item = root.createDiv({ cls: "native-slides-panel-item" });
-      if (path === activePath) item.addClass("is-active");
+      item.title = path;
       item.createSpan({ cls: "native-slides-panel-num" }).setText(String(i + 1));
-      item.createSpan({ cls: "native-slides-panel-title" }).setText(f.basename);
+      const title = item.createSpan({ cls: "native-slides-panel-title" });
       item.addEventListener("click", (e) => this.onItemClick(e, i, f));
       item.addEventListener("pointerdown", (e) => this.drag.begin(e, path));
       item.addEventListener("contextmenu", (e) => {
         e.preventDefault();
         this.openContextMenu(e, f);
       });
-      this.items.push({ path, el: item });
+      this.items.push({ path, el: item, file: f, title });
     });
   }
 

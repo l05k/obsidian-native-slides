@@ -1,3 +1,11 @@
+import { formatValue } from "./deck";
+
+export function panelTitle(key: string, value: unknown, filename: string) {
+  if (!key || key === "filename" || value == null) return filename;
+  const text = titleText(key, value) ?? formatValue(value);
+  return text.trim() || filename;
+}
+
 /** Undefined means the property cannot safely be edited as one line. */
 export function titleText(key: string, value: unknown): string | undefined {
   if (key !== "aliases" && key.toLowerCase() !== "title") return;

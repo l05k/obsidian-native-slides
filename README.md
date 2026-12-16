@@ -20,7 +20,7 @@ Requires Obsidian 1.7.2 or later, on desktop.
 1. In a note, add the reserved property `deck: []` to its frontmatter, or run the **Initialize slides with this note** command. The note is now a one-slide deck.
 2. Press `Cmd/Ctrl+Shift+E` (**Toggle slides mode**) to enter Slides mode, and again to leave it.
 3. Press `Cmd/Ctrl+Shift+N` (**Create next slide**) to add a slide after the current one. The `deck` links are wired for you.
-4. Flip with `Cmd/Ctrl+Shift+←/→`, and run **Show slides panel** to see and reorder the whole deck.
+4. Flip with `Cmd/Ctrl+Shift+←/→`, and run **Show slides panel** to see and reorder the whole deck. The panel follows **Slides title**. Hover over a title to see its file path.
 
 To see a finished deck first, open the repository's [`example-vault/`](example-vault/) as a vault, turn on community plugins and enable **Native Slides** there once ([details](docs/usage.md#example-vault)), then read `Welcome.md`.
 
