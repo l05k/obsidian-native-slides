@@ -653,7 +653,7 @@ body.native-slides-mode
 body.native-slides-mode
   .workspace-leaf.mod-active
   .markdown-source-view.mod-cm6.is-live-preview
-  .cm-content[data-slides-title]::before {
+  .cm-content[data-slides-title]:not([data-slides-editable])::before {
   content: attr(data-slides-title);
   position: absolute;
   top: var(--ns-pad-y, 0.5em);
@@ -682,6 +682,17 @@ body.native-slides-mode
    font context to the title's own H1 font context). The title's height is
    still reserved by the .cm-content padding-top above; the title keeps the
    native rename behavior since type/click land on the real element. */
+body.native-slides-mode .workspace-leaf.mod-active .cm-sizer > input.native-slides-title {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  height: auto;
+  min-width: 0;
+  box-sizing: content-box;
+}
+body.native-slides-mode .workspace-leaf.mod-active .cm-sizer > input.native-slides-title,
 body.native-slides-mode
   .workspace-leaf.mod-active
   .markdown-source-view.mod-cm6.is-live-preview[data-ns-inline-title]
@@ -712,6 +723,9 @@ body.native-slides-mode
   /* Paint above the card (.cm-content is a later positioned sibling in
      stack order) so clicks reach the editable title. */
   z-index: 1;
+}
+body.native-slides-mode .workspace-leaf.mod-active .cm-sizer > input.native-slides-title {
+  width: calc(var(--ns-card-w) - 2 * var(--ns-pad-x) / 1.4);
 }
 /* ── 9c. Unify the body H1 letter-spacing with the title ────
    Themes often tighten heading letter-spacing (here -0.015em); the generated
@@ -1092,7 +1106,7 @@ body.native-slides-mode
 body.native-slides-mode
   .workspace-leaf.mod-active
   .markdown-source-view.mod-cm6.is-live-preview
-  .cm-content[data-slides-title]::before {
+  .cm-content[data-slides-title]:not([data-slides-editable])::before {
   top: calc(var(--ns-pad-y) / 1.4);
   left: calc(var(--ns-pad-x) / 1.4);
   right: calc(var(--ns-pad-x) / 1.4);

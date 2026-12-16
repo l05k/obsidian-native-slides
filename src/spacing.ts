@@ -34,6 +34,7 @@ function sync(view: EditorView, active: boolean) {
   const current = view.state.field(slideSpacing, false);
   if (!current || (active && !view.contentDOM.isConnected)) return;
   const ranges = [];
+  let missingIndent = false;
   if (active) {
     for (const row of view.contentDOM.children) {
       if (!row.matches(".cm-line")) continue;
@@ -44,20 +45,29 @@ function sync(view: EditorView, active: boolean) {
       if (!space && !list) continue;
       const attributes: Record<string, string> = {};
       if (space) attributes["data-ns-gap"] = space;
-      if (list)
+      if (list) {
+        if (!row.getAttribute("style")?.includes("--ns-list-offset")) missingIndent = true;
         attributes.style =
           "padding-inline-start:var(--ns-list-offset);text-indent:calc(-1 * var(--ns-list-offset))";
+      }
       ranges.push(Decoration.line({ attributes }).range(view.posAtDOM(row)));
     }
   }
   const next = Decoration.set(ranges);
-  if (!RangeSet.eq([current], [next])) view.dispatch({ effects: replace.of(next) });
+  // Reloading frontmatter can replace inline indents without changing
+  // the decoration ranges. Reapply those styles through CodeMirror.
+  if (missingIndent && current.size) view.dispatch({ effects: replace.of(Decoration.none) });
+  if (missingIndent || !RangeSet.eq([current], [next]))
+    view.dispatch({ effects: replace.of(next) });
 }
 
 export class SlideSpacing {
   private view: EditorView | null = null;
   private observer = new MutationObserver(() => {
-    if (this.view) sync(this.view, true);
+    const view = this.view;
+    if (!view) return;
+    sync(view, true);
+    this.observer.takeRecords();
   });
   attach(root: HTMLElement | null) {
     const view = root ? EditorView.findFromDOM(root) : null;
@@ -73,7 +83,7 @@ export class SlideSpacing {
       this.observer.observe(view.contentDOM, {
         subtree: true,
         childList: true,
-        attributeFilter: ["class"],
+        attributeFilter: ["class", "style"],
       });
       queueMicrotask(() => {
         if (view === this.view) sync(view, true);

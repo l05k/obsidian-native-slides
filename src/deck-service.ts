@@ -1,10 +1,5 @@
 import { App, Notice, TFile } from "obsidian";
-import {
-  planCreateNew as planNew,
-  planCreateNext as plan,
-  planMakeFirstSlide as planFirst,
-  type CreateNextResult,
-} from "./createNext";
+import { planSlide, planMakeFirstSlide as planFirst } from "./createNext";
 import { computeDeck, extractLinks, extractRawLinks, type DeckInfo } from "./deck";
 import { pickLandingPath, planDeleteSlides } from "./deleteSlides";
 import { frontmatterOf } from "./mode";
@@ -93,24 +88,10 @@ export class DeckService {
     return names;
   }
 
-  /**
-   * Plan a "Create New Slide" run: a brand-new deck's first page in the
-   * same folder as the active note, which itself stays untouched.
-   */
-  planCreateNew(): CreateNextResult {
-    const existingNames = this.reservedNames();
-    return planNew({ existingNames });
-  }
-
   /** Apply a Create Next Slide plan; open=false keeps the current note in the editor */
   async executeCreateNext(file: TFile, open = true): Promise<void> {
     const currentLinks = extractRawLinks(frontmatterOf(this.app, file)?.[DECK_KEY]);
-    const insertion = plan({
-      currentName: file.basename,
-      currentLinks,
-      existingNames: this.reservedNames(),
-    });
-    await this.applyPlan(file, insertion, dirPrefix(file.parent?.path), open);
+    await this.applyPlan(file, currentLinks, dirPrefix(file.parent?.path), open);
   }
 
   /**
@@ -119,11 +100,11 @@ export class DeckService {
    * with "same folder as current" configured that is the active note's own
    * folder. Works with no note open at all (blank tab).
    */
-  async executeCreateNew(plan: CreateNextResult): Promise<void> {
+  async executeCreateNew(): Promise<void> {
     const sourcePath = this.app.workspace.getActiveFile()?.path ?? "";
     await this.applyPlan(
       null,
-      plan,
+      [],
       dirPrefix(this.app.fileManager.getNewFileParent(sourcePath)?.path),
     );
   }
@@ -217,24 +198,19 @@ export class DeckService {
 
   private async applyPlan(
     file: TFile | null,
-    plan: CreateNextResult,
+    links: string[],
     dir: string,
     open = true,
   ): Promise<void> {
     await this.edit(async () => {
+      const reserved = this.reservedNames();
+      const plan = planSlide(new Date(), reserved, links);
       const path = dir + plan.newName + ".md";
       const before = file
         ? this.snapshot(this.compute(file)?.chain ?? []).values.get(file.path)
         : undefined;
-      if (
-        file &&
-        (this.app.vault.getAbstractFileByPath(file.path) !== file ||
-          this.app.vault
-            .getMarkdownFiles()
-            .some((f) => f.basename.toLowerCase() === plan.newName.toLowerCase()))
-      )
+      if (file && this.app.vault.getAbstractFileByPath(file.path) !== file)
         throw Error("Unsafe insertion: " + path);
-      if (file && /[#[\]|]/.test(plan.newName)) throw Error("Unsafe link: " + path);
       const created = await this.app.vault.create(path, "---\ndeck: []\n---\n");
       if (file) {
         try {

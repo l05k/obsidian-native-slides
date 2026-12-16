@@ -276,16 +276,17 @@ function sampleStyles(app: App): Record<string, unknown> | null {
     return parts;
   })();
 
-  // Title probe: the generated ::before in Slides mode (when a title is
+  // Title probe: the editable input or generated ::before in Slides mode (when a title is
   // configured). Captures its computed style so we can diff it against the
   // body H1 (.cm-header-1) and align them exactly.
   const titleBefore = (() => {
     if (!isEdit) return undefined;
     const content = contentEl.querySelector<HTMLElement>(".cm-content");
     if (!content || !content.hasAttribute("data-slides-title")) return undefined;
-    const cs = getComputedStyle(content, "::before");
+    const input = contentEl.querySelector<HTMLInputElement>("input.native-slides-title");
+    const cs = input ? getComputedStyle(input) : getComputedStyle(content, "::before");
     return {
-      content: cs.content,
+      content: input?.value ?? cs.content,
       display: cs.display,
       position: cs.position,
       top: cs.top,

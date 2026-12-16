@@ -99,13 +99,65 @@ try {
   assert.equal(await check(), true);
   await toggle();
   await cdp.eval(`(async()=>{
- const file=await app.vault.create("Safety.md",'---\\ndeck: ["[[Safety B]]"]\\ntitle: Compatibility\\n---\\n# 中文 Markdown\\n- item\\n  - nested\\n    - deeper\\n      - deepest long item with enough text to exercise wrapped lines inside narrow panes\\n    - back three\\n  - back two\\n- back one\\n\\n## Heading\\n$x^2$\\n\\n| A | B |\\n|---|---|\\n| 1 | 2 |\\n\\n![[demo-image.png|80]]\\n');
+ const file=await app.vault.create("Safety.md",'---\\ndeck: ["[[Safety B]]"]\\ntitle: Compatibility\\naliases: [First, Keep]\\n---\\n# 中文 Markdown\\n- item\\n  - nested\\n    - deeper\\n      - deepest long item with enough text to exercise wrapped lines inside narrow panes\\n    - back three\\n  - back two\\n- back one\\n\\n## Heading\\n$x^2$\\n\\n| A | B |\\n|---|---|\\n| 1 | 2 |\\n\\n![[demo-image.png|80]]\\n');
  await app.vault.create("Safety B.md",'---\\ndeck: ["[[Safety C]]"]\\nkeep: true\\n---\\nBody');
  await app.vault.create("Safety C.md",'---\\ndeck: []\\n---');
  return file.path;
  })()`);
   await cdp.open("Safety");
   await toggle();
+  const setTitle = async (key) => {
+    await cdp.eval(
+      `(()=>{const p=app.plugins.plugins["native-slides"];p.settings.slidesTitle=${JSON.stringify(key)};p.refresh();return true})()`,
+    );
+  };
+  const editTitle = async (before, after, key) => {
+    const box = await cdp.eval(`(()=>{
+      const input=document.querySelector("input.native-slides-title");
+      const r=input.getBoundingClientRect();
+      return [input.value,r.x+12,r.y+r.height/2,input.placeholder];
+    })()`);
+    assert.equal(box[0], before);
+    if (!before) assert.equal(box[3], "待定");
+    for (const type of ["mousePressed", "mouseReleased"])
+      await cdp.send("Input.dispatchMouseEvent", {
+        type,
+        x: box[1],
+        y: box[2],
+        button: "left",
+        clickCount: 1,
+      });
+    assert.equal(
+      await cdp.eval('document.activeElement.matches("input.native-slides-title")'),
+      true,
+    );
+    await cdp.eval("document.activeElement.select()");
+    await cdp.send("Input.insertText", { text: after });
+    if (key) {
+      for (const type of ["keyDown", "keyUp"])
+        await cdp.send("Input.dispatchKeyEvent", {
+          type,
+          key,
+          code: key,
+          windowsVirtualKeyCode: key === "Enter" ? 13 : 27,
+        });
+    } else await cdp.eval("document.activeElement.blur()");
+    await sleep(450);
+  };
+  const properties = () =>
+    cdp.eval("app.metadataCache.getFileCache(app.workspace.getActiveFile()).frontmatter");
+  await setTitle("aliases");
+  await editTitle("First", "取消", "Escape");
+  assert.equal(await check(), true);
+  assert.deepEqual((await properties()).aliases, ["First", "Keep"]);
+  await editTitle("First", "目录", "Enter");
+  assert.deepEqual((await properties()).aliases, ["目录", "Keep"]);
+  await setTitle("title");
+  await editTitle("Compatibility", "改名");
+  assert.equal((await properties()).title, "改名");
+  await editTitle("改名", "Compatibility", "Enter");
+  assert.deepEqual((await properties()).aliases, ["目录", "Keep"]);
+  assert.equal(await cdp.eval("app.workspace.getActiveFile().path"), "Safety.md");
   const split = async () =>
     cdp.eval(`(async()=>{
  const original=app.workspace.activeLeaf;
@@ -173,6 +225,15 @@ try {
       })()`);
       assert.ok(Math.abs(offset) <= 1, `${theme} ${width}: image offset ${offset}px`);
       assert.equal(imageWidth, 80);
+      if (width !== 1600) {
+        const drift = await cdp.eval(`(()=>{
+          const input=document.querySelector("input.native-slides-title").getBoundingClientRect();
+          const row=document.querySelector(".workspace-leaf.mod-active .cm-line").getBoundingClientRect();
+          return [input.left-row.left,input.right-row.right,input.bottom-row.top];
+        })()`);
+        console.log("Title drift", drift);
+        assert.ok(drift.every((n) => Math.abs(n) < 2));
+      }
       const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });
       writeFileSync("/tmp/shots/" + theme + width + ".png", Buffer.from(data, "base64"));
       if (width === 1600)
@@ -241,10 +302,12 @@ try {
  const service=app.plugins.plugins["native-slides"].deckService;
  const c=app.vault.getAbstractFileByPath("Safety C.md");
  await service.executeCreateNext(c,false);
- return [await app.vault.read(c),await app.vault.read(app.vault.getAbstractFileByPath("Safety C-next.md"))];
+ const note=app.vault.getMarkdownFiles().find(f=>/^\\d{14}$/.test(f.basename));
+ return [await app.vault.read(c),await app.vault.read(note),note.basename];
  })()`);
-  assert.match(inserted[0], /Safety C-next/);
+  assert.ok(inserted[0].includes(inserted[2]));
   assert.match(inserted[1], /\[\[Safety\]\]/);
+  assert.doesNotMatch(inserted[1], /待定|aliases:/);
   assert.equal(await canReturn(), false);
   await cdp.open("Make it yours");
   await toggle();
@@ -266,14 +329,14 @@ try {
   assert.equal(await canReturn(), false);
 
   // Leave the middle of the scratch deck, detach it, and resume at its successor.
-  await cdp.open("Safety C-next");
+  await cdp.open(inserted[2]);
   await toggle();
   await cdp.open("Safety B");
   assert.equal(await canReturn(), true);
   assert.equal(
     await cdp.eval(`(async()=>{
     const service=app.plugins.plugins["native-slides"].deckService;
-    const file=app.vault.getFileByPath("Safety C-next.md");
+    const file=app.vault.getFileByPath(${JSON.stringify(inserted[2] + ".md")});
     return !!await service.executeDeleteSlides(service.compute(file).chain,new Set([file.path]),null,false);
   })()`),
     true,
@@ -284,6 +347,31 @@ try {
   assert.equal(await cdp.eval("app.workspace.getActiveFile().path"), "Safety.md");
   assert.equal(await check(), true);
   await toggle();
+  await setTitle("aliases");
+  await cdp.eval('app.plugins.plugins["native-slides"].deckService.executeCreateNew()');
+  await sleep(500);
+  assert.match(await cdp.eval("app.workspace.getActiveFile().basename"), /^\d{14}$/);
+  await toggle();
+  assert.equal((await properties()).aliases, undefined);
+  await editTitle("", "目录", "Enter");
+  assert.deepEqual((await properties()).aliases, ["目录"]);
+  assert.deepEqual((await properties()).deck, []);
+  const first = await cdp.eval("app.workspace.getActiveFile().path");
+  await cdp.eval(`(()=>{
+    const input=document.querySelector("input.native-slides-title");
+    input.focus();
+    input.select();
+    return true;
+  })()`);
+  await cdp.send("Input.insertText", { text: "第二套目录" });
+  await cdp.open("Safety");
+  assert.deepEqual((await properties()).aliases, ["目录", "Keep"]);
+  assert.deepEqual(
+    await cdp.eval(`app.metadataCache.getCache(${JSON.stringify(first)}).frontmatter.aliases`),
+    ["第二套目录"],
+  );
+  await toggle();
+  await setTitle("title");
   await cdp.open("Welcome");
 } finally {
   cdp.ws.close();

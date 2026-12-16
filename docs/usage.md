@@ -26,7 +26,7 @@ Slides mode is an immersive, editable card view of one slide ("one screen = one 
 - **Enter and leave** with **Toggle slides mode** (`Mod+Shift+E`). Leaving restores the view you came from (Source, Live Preview or Reading).
 - **What it hides**: the ribbon, both sidebars, the tab bar and the core Backlinks plugin's in-document panel.
 - **The card** is centered, 80vw wide, capped to the editor pane so it never overflows, and adapts to the theme. Its look is one of **six style templates**: _Lecture (jyy)_ (default), _Dashed outline_, _Paper card_, _Minimal_, _Accent edge_ and _Frosted glass_. Each restyles the card and the slides bar.
-- **The card title**: the file name is hidden by default. The **Slides title** setting shows any frontmatter property, or `filename`, as the title. A filename title is editable on the card (click it and type; this renames the note, like the native inline title). A property-backed title is read-only on the card; edit the property in the properties panel.
+- **Card title** shows the first alias by default. Click to edit. Enter or clicking away saves, Escape cancels, and blank input keeps the previous value. A missing title shows “待定” until you enter a value. Editing changes only the first alias, preserving later aliases. With `title` selected, only that property changes. Both leave the filename intact.
 - **One screen**: the editor clips to a single screen with no scrolling, and always opens at the top of the note.
 - **Backlinks** disappear from the bottom of the note during Slides mode and return on exit. Your **Backlinks in document** setting stays unchanged.
 - **Native modes stay untouched.** Source mode, the default Live Preview and Reading view keep Obsidian's behaviour: no status-bar hiding, no slides bar, no fullscreen, no styling. Slides mode is the plugin's only surface, so it coexists with other plugins that modify the reading view.
@@ -42,8 +42,8 @@ The bar at the bottom of Slides mode carries the configured properties, the ◀ 
 
 ## Creating slides
 
-- **Create next slide** (deck notes only, `Mod+Shift+N`): creates a new slide right after the current one, named `<current>-next` (collision-aware: `-2`, `-3`, …), rewires the `deck` links and opens the new note.
-- **Create new slide** (notes not in any deck): starts a brand-new deck. A fresh note (`untitled-slides`, collision-aware) becomes its first page with `deck: []`; the note you ran it from stays untouched. It works from a blank tab too. Grow the deck with Create next slide.
+- **Create next slide** (deck notes only, `Mod+Shift+N`) inserts and opens a page after the current one and reconnects the neighbouring slides.
+- **Create new slide** starts a separate deck with `deck: []` from a regular note or blank tab. The original note stays unchanged. Both creation commands use local time (`YYYYMMDDHHmmss`) for filenames. If the name already exists or a deck link reserves it, creation stops. Try again a second later.
 - **Initialize slides with this note** (notes not in any deck): promotes the active note to the head of a new deck. Content, title and location stay put, and `deck: []` is written to its frontmatter. Slides mode then opens automatically. Use it when you drafted long-form first and now want to present it.
 
 ## Presenting
@@ -64,7 +64,7 @@ Settings → Native Slides:
 - **Show progress bar** (default on): clickable segments at the top of the slides bar, one per slide; click one to jump to that slide.
 - **Auto-enter slides mode** (default off): open deck notes straight into Slides mode.
 - **Escape exits slides mode** (default on): Escape leaves Slides mode and returns to the view you came from.
-- **Slides title** (default empty): the frontmatter property to show as the card title, or `filename`. Empty shows no title.
+- **Slides title** defaults to `aliases`. Upgrading changes a previously empty setting to `aliases` once and preserves explicit sources. Clear the setting after upgrading to hide the title. Editing `filename` renames the note. Only single-line text in the first alias or `title` supports property editing. Other properties are read-only.
 - **Bar properties** (default empty): the comma-separated property list for the slides bar, described above.
 - **Navigation hotkeys** (informational): the default Previous page / Next page hotkeys, rebindable under Settings → Hotkeys.
 

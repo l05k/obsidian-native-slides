@@ -26,7 +26,7 @@ Slides 模式是对一张幻灯片的沉浸式、可编辑的卡片视图（"一
 - **进入与退出**：用 **Toggle slides mode**（`Mod+Shift+E`）。退出时还原进入前的视图（Source、Live Preview 或 Reading）。
 - **隐藏的内容**：丝带、左右侧边栏、tab 栏，以及核心插件 Backlinks 的文档内面板。
 - **卡片**居中，宽 80vw，最宽不超过编辑区，因此不会溢出，并随主题自适应。外观可从**六套样式模板**中选择：_Lecture (jyy)_（默认）、_虚线边框_、_纸片卡片_、_极简_、_强调边_、_磨砂玻璃_。每套模板同时重绘卡片与 slides 栏。
-- **卡片标题**：默认隐藏文件名。**Slides title** 设置可以选择显示任意 frontmatter 属性，或 `filename`，作为标题。filename 标题可直接在卡片上编辑（点击后输入，会重命名笔记，与原生 inline title 一致）；属性类标题在卡片上只读，请在属性面板中修改属性。
+- **卡片标题**默认显示 `aliases` 的第一项。点击标题输入，按 Enter 或点击其他位置保存，按 Esc 取消。空白输入保留原值。缺少标题时显示「待定」，首次填写后才写入笔记。编辑别名只替换第一项，保留其他别名。选择 `title` 时只改该属性。两种方式都不改文件名。
 - **单屏**：编辑器裁切到单屏、不滚动，并且始终从笔记开头开始。
 - **反向链接**：启用核心插件的「在页面底部显示反向链接」后，进入放映会隐藏该面板，退出后自动恢复，设置保持不变。
 - **原生模式保持不动**：Source 模式、默认 Live Preview 与阅读视图保持 Obsidian 的行为，不隐藏状态栏、不加 slides 栏、不全屏、不改样式。Slides 模式是插件的唯一界面，因此可与其它也会修改阅读视图的插件和平共处。
@@ -42,8 +42,8 @@ Slides 模式底部的栏显示已配置的属性、◀ ▶ 按钮与页号。
 
 ## 创建幻灯片
 
-- **Create next slide**（仅 deck 笔记，`Mod+Shift+N`）：在当前笔记之后创建新幻灯片，命名为 `<当前名>-next`（重名自动追加 `-2`、`-3`），自动改写 `deck` 链接并打开新笔记。
-- **Create new slide**（不属于任何 deck 的笔记）：开启一套全新 deck。新建一个笔记（`untitled-slides`，重名自动追加序号）作为第一页，frontmatter 为 `deck: []`，执行命令时所在的笔记保持原样。空白标签页也能用。之后用 Create next slide 继续加页。
+- **Create next slide**（仅 deck 笔记，`Mod+Shift+N`）在当前页后插入一页，自动连接前后页并打开新笔记。
+- **Create new slide** 从普通笔记或空白标签页新建一套 deck，第一页包含 `deck: []`，原笔记保持不变。两种新建命令都用本地时间 `YYYYMMDDHHmmss` 命名。若同秒重名或该名称已被 deck 链接占用，创建会停止，请稍后重试。
 - **Initialize slides with this note**（不属于任何 deck 的笔记）：把当前笔记提升为一套新 deck 的第一页。内容、标题与位置原样保留，仅在 frontmatter 写入 `deck: []`，随后自动进入 Slides 模式。适合先写长文、再想演示的场景。
 
 ## 演示
@@ -64,7 +64,7 @@ Slides 模式底部的栏显示已配置的属性、◀ ▶ 按钮与页号。
 - **Show progress bar**（默认开）：slides 栏顶部可点击的分段进度条，每页一段，点击即跳转到该页。
 - **Auto-enter slides mode**（默认关）：打开 deck 笔记直接进入 Slides。
 - **Escape exits slides mode**（默认开）：按 Escape 退出 Slides 模式，回到进入前的视图。
-- **Slides title**（默认空）：作为卡片标题显示的 frontmatter 属性，或 `filename`；留空则不显示标题。
+- **Slides title** 默认为 `aliases`。升级时旧版空设置会切换为 `aliases`，已指定的来源保持不变。之后清空可隐藏标题。`filename` 使用原生文件名，编辑会重命名笔记。除 `aliases` 第一项和 `title` 的单行文本外，其他属性只读。
 - **Bar properties**（默认空）：slides 栏显示的逗号分隔属性列表，见上文。
 - **Navigation hotkeys**（说明项）：上一页/下一页的默认快捷键，可在 设置 → 快捷键 中重新绑定。
 

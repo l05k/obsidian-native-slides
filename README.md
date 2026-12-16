@@ -26,7 +26,7 @@ To see a finished deck first, open the repository's [`example-vault/`](example-v
 
 ## Features
 
-- **Slides mode** (deck notes only): an immersive, editable card view, one screen per card, with six style templates and an optional card title taken from any property.
+- **Slides mode** (deck notes only): an immersive, editable card view, one screen per card, with six style templates and a title you can edit directly. By default the first alias is the title. New slides use timestamp filenames, so different decks can each have a slide called “Contents”.
 - **Backlinks** disappear from the bottom of the note during Slides mode and return on exit. Your **Backlinks in document** setting stays unchanged.
 - **Native modes untouched**: Source, Live Preview and Reading keep Obsidian's behaviour. Slides mode is the plugin's only surface.
 - **One property, `deck`**: each slide links to the next, so the chain is the deck. Page numbers are computed, never stored.
