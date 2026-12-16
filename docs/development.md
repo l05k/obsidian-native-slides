@@ -113,7 +113,7 @@ Run `npm run test:ui` from the repository root with Node 24, curl and a running 
 bundle and verifies the Obsidian 1.14.5 archive cached in `.npm-cache/ui/`. The first run downloads
 it. The ordinary `npm run verify` needs no Docker engine.
 
-The first run also caches checksum-pinned Minimal and Blue Topaz CSS and a Noto Sans SC subset for the Chinese fixture. The isolated suite checks split panes at two widths with each stylesheet and the default theme, navigation during composition, detachment and reordering.
+The first run also caches checksum-pinned Minimal and Blue Topaz CSS and a Noto Sans SC subset for the Chinese fixture. The suite checks that an 80px image keeps its width and stays within 1px of the slide centre. It also checks split panes at two widths with each stylesheet and the default theme, navigation during composition, detachment and reordering.
 
 `scripts/run-ui.mjs` builds a local image and starts an offline container without host mounts or
 published ports. Inside it, `scripts/test-ui.mjs` opens a disposable copy of the example vault in

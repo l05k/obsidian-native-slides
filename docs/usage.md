@@ -57,7 +57,7 @@ The bar at the bottom of Slides mode carries the configured properties, the ◀ 
 Settings → Native Slides:
 
 - **Style template** (default _Lecture (jyy)_): the look of the slide card and the slides bar.
-- **Center images** (default on): images render centered as a card block exactly as tall as the picture. Off restores Obsidian's inline behaviour, where a small image and its caption share a row.
+- **Center images** (default on): each image is centered on the slide, even when the theme narrows the row. A standalone image occupies only its own height. Off restores Obsidian's inline behaviour, where a small image and its caption share a row.
 - **Show slides bar** (default on): the master toggle for the slides bar.
 - **Show previous/next buttons** (default on): the ◀ ▶ buttons on deck notes.
 - **Page number style** (default **None**): `N / Total`, `N` or `None` — a new install shows no page number.

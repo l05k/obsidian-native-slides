@@ -57,7 +57,7 @@ Slides 模式底部的栏显示已配置的属性、◀ ▶ 按钮与页号。
 设置 → Native Slides：
 
 - **Style template**（默认 _Lecture (jyy)_）：幻灯片卡片与 slides 栏的外观。
-- **Center images**（默认开）：图片居中渲染为卡片块，行高恰好等于图片本身。关闭则恢复 Obsidian 的行内行为，小图及其说明文字排在同一行。
+- **Center images**（默认开）：图片相对幻灯片居中，即使主题限制了图片所在行的宽度。单独成行的图片只占用自身高度。关闭则恢复 Obsidian 的行内行为，小图及其说明文字排在同一行。
 - **Show slides bar**（默认开）：slides 栏的总开关。
 - **Show previous/next buttons**（默认开）：deck 笔记上的 ◀ ▶ 按钮。
 - **Page number style**（默认 **None**）：`N / Total`、`N` 或 `None`——新安装默认不显示页号。

@@ -165,19 +165,14 @@ try {
           (width === 1600 || title === "Compatibility") &&
           nested,
       );
-      // Probe the direction-specific rule synchronously on a detached copy of
-      // the row layout, outside CodeMirror's editable content.
-      if (theme === "kepano") {
-        const right = await cdp.eval(`(()=>{
-          const source=document.querySelector(".workspace-leaf.mod-active .markdown-source-view");
-          const sample=source.querySelector(".cm-sizer").cloneNode(true);
-          const row=sample.querySelector(".image-embed").closest(".cm-line");
-          row.dir="rtl";
-          source.append(sample);
-          try{return getComputedStyle(row).marginRight}finally{sample.remove()}
-        })()`);
-        assert.equal(right, "0px");
-      }
+      const [offset, imageWidth] = await cdp.eval(`(()=>{
+        const card=document.querySelector(".workspace-leaf.mod-active .cm-content");
+        const image=card.querySelector(".image-embed img").getBoundingClientRect();
+        const bounds=card.getBoundingClientRect();
+        return [(image.left+image.right-bounds.left-bounds.right)/2,image.width];
+      })()`);
+      assert.ok(Math.abs(offset) <= 1, `${theme} ${width}: image offset ${offset}px`);
+      assert.equal(imageWidth, 80);
       const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });
       writeFileSync("/tmp/shots/" + theme + width + ".png", Buffer.from(data, "base64"));
       if (width === 1600)
@@ -185,6 +180,20 @@ try {
           '(()=>{const plugin=app.plugins.plugins["native-slides"];plugin.settings.slidesTitle="title";plugin.refresh();return true})()',
         );
     }
+    const inline = await cdp.eval(`(()=>{
+      const plugin=app.plugins.plugins["native-slides"];
+      plugin.settings.imageLayout=false;
+      plugin.refresh();
+      try {
+        const embed=document.querySelector(".workspace-leaf.mod-active .image-embed");
+        return [document.body.classList.contains("native-slides-block-images"),getComputedStyle(embed).display];
+      } finally {
+        plugin.settings.imageLayout=true;
+        plugin.refresh();
+      }
+    })()`);
+    assert.equal(inline[0], false);
+    if (theme === "default") assert.match(inline[1], /^inline/);
     await cdp.eval(
       'app.workspace.getLeavesOfType("markdown").find(l=>l.view.file?.path==="Welcome.md").detach()',
     );
