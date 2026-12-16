@@ -612,6 +612,12 @@ body.native-slides-mode.native-slides-block-images
 
   --content-margin: auto;
 }
+/* Minimal caps the whole row for an embedded image. Keep the marker
+   aligned with its siblings and let the image centre inside the list. */
+body.native-slides-mode .workspace-leaf.mod-active .cm-line.HyperMD-list-line {
+  --container-img-max-width: 100%;
+}
+
 /* Match the theme's row width without changing its image max-width. */
 body.native-slides-mode
   .workspace-leaf.mod-active
