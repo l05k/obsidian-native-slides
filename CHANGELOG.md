@@ -16,6 +16,10 @@ The 1.1.1 and 1.1.2 sections were condensed when these rules were adopted; the G
 
 ## [Unreleased]
 
+### Fixed
+
+- **Center images** now centres images on the slide when a theme such as Minimal narrows the image row. Previously they appeared to the right of centre.
+
 ## [1.3.0] - 2026-12-15
 
 ### Added
