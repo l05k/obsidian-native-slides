@@ -55,7 +55,41 @@ npm run check:scanner:css  # 用 stylelint-config-obsidianmd 检查 styles.css
   上就被抓到，而不是等到插件商店页面。它刻意**不**并入 `npm run lint` —— 两套规则各自调优，
   而且扫描器那套不是我们能改的。
 
-## 开发循环（重建 + 重载）
+## 在示例库中测试
+
+首次使用先运行 `nvm install`、`nvm use` 和 `npm ci`。日常修改用 `npm run test:watch`。普通提交用 `npm run verify`，无需启动 Docker。涉及界面或测试环境时，按下面的步骤验证。仅使用本仓库的 `example-vault/`，禁止操作日常笔记库。
+
+### 后台界面测试
+
+macOS 推荐用 Colima 的 Linux 虚拟机运行 Docker。已有本地 Linux Docker 引擎可直接运行下方两条 npm 命令，省略 `DOCKER_CONTEXT=colima`。使用命令级上下文，不改全局 Docker 配置。
+
+```sh
+brew install colima docker  # 仅在缺少这些工具时安装
+colima status               # 未启动时运行 colima start
+DOCKER_CONTEXT=colima docker info
+DOCKER_CONTEXT=colima npm run test:ui    # 修改后快速复测
+DOCKER_CONTEXT=colima npm run verify:ui  # 提交前完整验证
+```
+
+停止自己的构建监听后运行。两条测试命令都构建发布版。完整验证先运行 `verify`，再复用同一个构建运行界面测试。若预期中的 `main.js` 变化触发差异检查，先审阅并和源码一起暂存，再重试。
+
+在仓库根目录运行。需要 Node 24、curl 和本地 Docker（Linux 容器，ARM64 或 x64）。脚本先检查 Docker，再下载并校验 Obsidian 1.14.5，安装包缓存在 `.npm-cache/ui/`。
+
+首次运行还会下载并校验固定版本的 Minimal、Blue Topaz 样式和中文测试用的 Noto Sans SC 字体子集。隔离测试会在默认样式和两套主题下分别检查宽窄分栏，验证翻页命令、输入法组合事件、移出与重排。
+
+`scripts/run-ui.mjs` 构建本地测试镜像，启动断网容器。容器不挂载宿主目录，也不对外开放调试端口。
+`scripts/test-ui.mjs` 在 Xvfb 虚拟屏幕上打开示例库副本，只对这个一次性配置自动确认信任。
+镜像内仅安装当前项目的第三方插件。运行结束删除容器，终端会打印临时截图目录。
+
+检查会在普通模式确认反向链接可见，在放映时检查面板高度为零且卡片与工具栏正常布局，
+退出后逐像素比较反向链接区域，再比较开启和关闭反向链接时的整张放映画面。
+桌面端手动调试仍会弹窗，需要无干扰运行时请使用上述命令。
+
+排查失败时查看第一条错误和 `Screenshots:` 目录中已生成的 PNG、行坐标 JSON。引擎不可用时检查本地上下文和 `colima status`。校验和错误时只处理报错的缓存文件，保留校验。不要改用宿主窗口。扩展 `scripts/test-ui.mjs` 时，优先测量实际位置，例如带图列表和同级纯文本列表的圆点、文字起点。新夹具要同时更新 Dockerfile 和它的忽略清单。
+
+### 可选的手动预览
+
+仅在明确需要交互检查时使用独立示例库实例。库内插件文件通过软链接指向仓库根目录。
 
 先重建，再手动重载：
 
@@ -65,14 +99,6 @@ npm run dev        # 监听 main.ts，变更时自动重建 main.js
 
 编辑 `main.ts` 后，在 Obsidian 里重载插件：按 `Cmd/Ctrl+P` 打开命令面板，搜索 **Reload app without saving** 并执行（该命令默认没有绑定快捷键）。或者，在 _设置 → 第三方插件_ 里关闭再开启 **Native Slides** —— 这会重新读取 `main.js` 与 `styles.css`，因此足以应付改代码或改样式表，但**不包括** `manifest.json`：Obsidian 只在启动时读一次 manifest，所以"改了版本号却看不到效果"（或 manifest 里的任何改动）必须用 **Reload app without saving**。
 
-## 在示例库中测试
-
-**所有行为验证都在 `example-vault/` 里做 —— 绝不用其他库。** 它随仓库一起发布，插件目录里都是指向
-仓库根目录的**软链接**（`main.js`、`manifest.json`、`styles.css`），因此永远跑的就是你刚构建的版本。
-切勿让 agent、脚本或手工测试去碰存放真实笔记的库。
-
-- **循环**：`npm run build:dev`（改代码时 `npm run dev`）→ 在 Obsidian 里重载插件
-  （`Cmd/Ctrl+P` → **Reload app without saving**）→ 验证。见上方「开发循环」。
 - **临时笔记**：验证需要时在 `example-vault/` 里新建，用完删掉 —— 不要把测试文件留在库里。
   `Probe*.md` / `test.md` / `untitled-slides.md` 是维护者的草稿幻灯片，不要去动。
 - **夹具**：`example-vault/tests/typography-*.md` 是仅开发版命令 `Debug: Dump Typography Styles`
@@ -86,22 +112,6 @@ npm run dev        # 监听 main.ts，变更时自动重建 main.js
   只对这一个路径执行 `git restore`。若权限守卫拒绝该还原，请上报而不是绕过。
 - **驱动 App**（例如通过 CDP）是允许的，而且往往是验证「手势类行为」的唯一手段 —— 见下方
   「通过 CDP 驱动运行中的 App」，它才是把脚本限制在 `example-vault/` 里的机制。
-
-### 后台界面测试
-
-在仓库根目录运行 `npm run test:ui`。需要 Node 24、curl 和运行中的本地 Docker（Linux 容器，ARM64 或 x64）。
-先停止开发构建监听，命令会重建发布版 `main.js`。首次运行下载并校验 Obsidian 1.14.5，
-安装包缓存在 `.npm-cache/ui/`。日常的 `npm run verify` 不依赖 Docker。
-
-首次运行还会下载并校验固定版本的 Minimal、Blue Topaz 样式和中文测试用的 Noto Sans SC 字体子集。隔离测试会在默认样式和两套主题下分别检查宽窄分栏，验证翻页命令、输入法组合事件、移出与重排。
-
-`scripts/run-ui.mjs` 构建本地测试镜像，启动断网容器。容器不挂载宿主目录，也不对外开放调试端口。
-`scripts/test-ui.mjs` 在 Xvfb 虚拟屏幕上打开示例库副本，只对这个一次性配置自动确认信任。
-镜像内仅安装当前项目的第三方插件。运行结束删除容器，终端会打印临时截图目录。
-
-检查会在普通模式确认反向链接可见，在放映时检查面板高度为零且卡片与工具栏正常布局，
-退出后逐像素比较反向链接区域，再比较开启和关闭反向链接时的整张放映画面。
-失败时检查终端日志和四张 PNG。桌面端手动调试仍会弹窗，需要无干扰运行时请使用上述命令。
 
 ### 通过 CDP 驱动运行中的 App
 

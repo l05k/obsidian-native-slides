@@ -62,7 +62,43 @@ npm run check:scanner:css  # stylelint-config-obsidianmd over styles.css
   `npm run lint` — the two rule sets are tuned separately, and the scanner's set is not ours to
   edit.
 
-## Dev loop (rebuild + reload)
+## Testing in the example vault
+
+Start with `nvm install`, `nvm use` and `npm ci`. Iterate with `npm run test:watch`. Use `npm run verify` for local CI checks without Docker. For UI or runner changes follow the steps below. Only test against this repository’s `example-vault/`. Never use personal vaults.
+
+### Background UI tests
+
+On macOS prefer Docker in a Colima Linux VM. With another local Linux container engine, omit the Colima steps and the `DOCKER_CONTEXT=colima` prefix. The prefix selects a context for one command without changing global settings.
+
+```sh
+brew install colima docker  # only if missing
+colima status               # if stopped, run colima start
+DOCKER_CONTEXT=colima docker info
+DOCKER_CONTEXT=colima npm run test:ui    # iterate
+DOCKER_CONTEXT=colima npm run verify:ui  # full pre-PR check
+```
+
+Stop your build watcher first. Both commands build the release bundle. The full check runs `verify` then reuses its build for the UI suite. If intentional changes to `main.js` trip the diff check, review and stage it alongside the source before retrying.
+
+Run from the repository root with Node 24, curl and a local ARM64 or x64 Linux container engine. The runner checks Docker before downloading and verifying the Obsidian 1.14.5 archive in `.npm-cache/ui/`.
+
+The first run also caches checksum-pinned Minimal and Blue Topaz CSS and a Noto Sans SC subset for the Chinese fixture. The suite checks that an 80px image keeps its width and stays within 1px of the slide centre. It also checks split panes at two widths with each stylesheet and the default theme, navigation during composition, detachment and reordering.
+
+`scripts/run-ui.mjs` builds a local image and starts an offline container without host mounts or
+published ports. Inside it, `scripts/test-ui.mjs` opens a disposable copy of the example vault in
+Xvfb and confirms trust only there. Native Slides is the only installed community plugin.
+The runner removes the container and prints a temporary directory for the screenshots.
+
+The check requires visible backlinks before presentation, a zero-height panel with a laid-out card
+and bar during presentation, and a matching panel screenshot after exit. It also compares full
+slide screenshots with in-document backlinks enabled and disabled. Use this command for unattended
+checks. Manual desktop launches below can take focus.
+
+On failure check the first error and any PNGs and row geometry JSON under `Screenshots:`. For engine failures check the local context and `colima status`. For a checksum error replace only the affected cache file and keep verification enabled. Never switch to a desktop session as a fallback. Extend `scripts/test-ui.mjs` with visible outcomes such as bullet and text positions for siblings with and without images. Include new fixtures in both the Dockerfile and its ignore list.
+
+### Optional manual preview
+
+Only for explicitly interactive checks in a dedicated example-vault instance. Its plugin files link to the repository root.
 
 Rebuild on change, then reload manually:
 
@@ -79,15 +115,6 @@ Slides** under _Settings → Community plugins_ — that re-reads `main.js` and
 bump that seems to have had no effect (or any other manifest edit) needs
 **Reload app without saving**.
 
-## Testing in the example vault
-
-**Every behavioural check runs in `example-vault/` — never in another vault.** It ships with this
-repository, its plugin folder holds **symlinks to the repository root** (`main.js`, `manifest.json`,
-`styles.css`), and it therefore always runs the build you just made. Never point an agent, a script
-or a manual test at a vault that holds real notes.
-
-- **Loop**: `npm run build:dev` (or `npm run dev` while editing) → reload the plugin in Obsidian
-  (`Cmd/Ctrl+P` → **Reload app without saving**) → check. See _Dev loop_ above.
 - **Scratch notes**: create them inside `example-vault/` when a check needs them and remove them when
   you are done — never leave test files behind. The `Probe*.md` / `test.md` / `untitled-slides.md`
   slides are the maintainer's scratch; leave them as they are.
@@ -105,25 +132,6 @@ or a manual test at a vault that holds real notes.
 - **Driving the app** over CDP is allowed and often the only way to check a behaviour that is a
   gesture — see _Driving the running app over CDP_ below, which is what keeps such a script on
   `example-vault/`.
-
-### Background UI tests
-
-Run `npm run test:ui` from the repository root with Node 24, curl and a running local Docker engine
-(Linux containers on ARM64 or x64). Stop any dev watcher first. The command rebuilds the release
-bundle and verifies the Obsidian 1.14.5 archive cached in `.npm-cache/ui/`. The first run downloads
-it. The ordinary `npm run verify` needs no Docker engine.
-
-The first run also caches checksum-pinned Minimal and Blue Topaz CSS and a Noto Sans SC subset for the Chinese fixture. The suite checks that an 80px image keeps its width and stays within 1px of the slide centre. It also checks split panes at two widths with each stylesheet and the default theme, navigation during composition, detachment and reordering.
-
-`scripts/run-ui.mjs` builds a local image and starts an offline container without host mounts or
-published ports. Inside it, `scripts/test-ui.mjs` opens a disposable copy of the example vault in
-Xvfb and confirms trust only there. Native Slides is the only installed community plugin.
-The runner removes the container and prints a temporary directory for the screenshots.
-
-The check requires visible backlinks before presentation, a zero-height panel with a laid-out card
-and bar during presentation, and a matching panel screenshot after exit. It also compares full
-slide screenshots with in-document backlinks enabled and disabled. Use this command for unattended
-checks. Manual desktop launches below can take focus.
 
 ### Driving the running app over CDP
 

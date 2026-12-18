@@ -27,9 +27,11 @@ This is policy, not a deduction from what a local guard happens to block. Do not
 
 ## Rule 3 — Test in `example-vault/`, never in another vault
 
-Every behavioural check runs against this repository's `example-vault/` — the only vault anything here may be tested against, never another vault, and in particular never one that holds real notes. It is wired to the repository root by symlinks, so `npm run build:dev` plus a plugin reload is the whole loop.
+Use only this repository’s `example-vault/`. Never open, trust or automate a personal vault.
 
-- Use `npm run test:ui` for unattended checks. It runs an isolated copy of the tracked example fixtures in Docker/Xvfb. Never launch a host desktop window for background tests.
+- Default to `npm run test:ui` for iteration and `npm run verify:ui` for a full local check of UI changes. Pure logic and tooling checks can use `npm run verify` without Docker.
+- On macOS prefer the local Colima VM (`DOCKER_CONTEXT=colima` per command). Docker runs Obsidian with Xvfb against disposable example fixtures. Trust stays inside that container. No host Obsidian, focus changes, host CDP port or manual reload required.
+- If Docker fails, diagnose the local engine and report any unverified UI behaviour. Never fall back to launching or attaching to the user's desktop.
 - Scratch notes go inside `example-vault/` and are removed afterwards. The `Probe*.md` / `test.md` / `untitled-slides.md` slides and the `tests/typography-*.md` fixtures are not yours to delete.
 - Driving the app over CDP is fine, through `scripts/vault-cdp.mjs`, which refuses to connect unless exactly one window holds `example-vault/`. Identify the target by asking the app, not by window title.
 - **Never drive the instance the user is working in.** Run captures in a dedicated instance holding only `example-vault/`.

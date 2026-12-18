@@ -4,6 +4,20 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// Check the selected engine before downloading the desktop archive.
+try {
+  const server = execFileSync("docker", ["info", "--format", "{{.OSType}}/{{.Architecture}}"], {
+    encoding: "utf8",
+  }).trim();
+  if (!server.startsWith("linux/")) throw Error("Expected a Linux engine, got " + server);
+  console.log("Docker engine:", server);
+} catch (cause) {
+  throw Error(
+    "Check docker info and the selected local context. On macOS, try colima start and DOCKER_CONTEXT=colima npm run test:ui.",
+    { cause },
+  );
+}
+
 const arch = process.arch;
 const checksum = {
   arm64: "ba1d2e7070acffb39a795e81c48c3a2119c44be526337dd8ff58963f3ab2052a",

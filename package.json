@@ -25,6 +25,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "verify:ui": "npm run verify && node scripts/run-ui.mjs",
     "test:ui": "npm run build && node scripts/run-ui.mjs"
   },
   "devDependencies": {
