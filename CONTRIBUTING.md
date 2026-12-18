@@ -7,24 +7,16 @@ Thanks for your interest in contributing! This guide covers setup, the checks a 
 ```bash
 git clone https://github.com/l05k/obsidian-native-slides.git
 cd obsidian-native-slides
+nvm install
+nvm use
 npm ci
 ```
 
-Test in the repository's own **`example-vault/`**: open it in Obsidian (_Open another vault_). Its plugin folder already holds symlinks to `main.js`, `styles.css` and `manifest.json` at the repository root, so you do not link anything yourself. That is the only vault anything here may be tested against — never another vault, and in particular never one that holds real notes.
-
-Build, then reload the plugin:
-
-```bash
-npm run build:dev   # or `npm run dev` to rebuild on save
-```
-
-In Obsidian, run **Reload app without saving** from the command palette (`Cmd/Ctrl+P`). Disabling and re-enabling the plugin also picks up `main.js` / `styles.css`, but not `manifest.json`. See [Dev loop](docs/development.md#dev-loop-rebuild--reload).
-
 ## Checks before you open a PR
 
-```bash
-npm run verify
-```
+Use `npm run verify` for the local CI checks. For UI changes run `npm run verify:ui` to include the isolated Obsidian suite. Use `npm run test:ui` while iterating.
+
+On macOS prefer Colima. Start it if stopped and run `DOCKER_CONTEXT=colima npm run verify:ui`. See [setup and diagnostics](docs/development.md#background-ui-tests). The suite uses only a disposable copy of repository fixtures from `example-vault/`. Keep your daily Obsidian session and personal vaults out of all testing.
 
 CI runs the same set and also fails if the committed `main.js` differs from a fresh build (`git diff --exit-code -- main.js`). The scanner's CSS pass has a tracked baseline; see [The community scanner](docs/development.md#the-community-scanner-ci).
 

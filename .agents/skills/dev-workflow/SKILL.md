@@ -14,19 +14,14 @@ This skill is the full specification of **Rule 1**, of the review loop in **Rule
 - **No rebase.** Always `merge` the latest `main` into the branch and resolve conflicts explicitly. Never rewrite history with `rebase`.
 - Review the final diff following [step 4](#4-review-and-verify) or the prose self-check in step 3a.
 
-## Preview loop (no restart, no hot-reload plugin)
+## Local verification
 
-`example-vault/` is the **only** vault anything here may be tested against — never another vault, and never the maintainer's notes vault ([AGENTS.md](../../../AGENTS.md) Rule 3, and [docs/development.md](../../../docs/development.md#testing-in-the-example-vault) for the full loop).
+Use Node 24 from `.nvmrc`. Run `npm ci` on first checkout or lockfile changes. Stop your dev watcher before release builds. See [background UI tests](../../../docs/development.md#background-ui-tests) and [vault-cdp-testing](../vault-cdp-testing/SKILL.md).
 
-The human opens **`example-vault/`** in Obsidian **once** and never needs to reopen it:
-
-- After a **branch switch** or a **code change**, the human reloads with: `Cmd/Ctrl+P` → **Reload app without saving** (this reloads the whole vault in place — notes, config and plugins — per the official "Build a plugin" docs). The vault folder never changes, so Obsidian never needs "Open another vault".
-- The agent announces "**ready to reload**" only after doing its part:
-  1. **Check the tree for vault churn** — Obsidian's own configuration in `example-vault/.obsidian/` (enabled plugins, theme, font size, workspace) is ignored (listed in `.gitignore`), so it does not show in `git status`. The one tracked file a CDP check can rewrite is the plugin's demo `example-vault/.obsidian/plugins/native-slides/data.json`; if `git status` shows it, put it back (`git restore -- example-vault/.obsidian/plugins/native-slides/data.json`) so `git switch` is never blocked. If the harness's permission guard refuses the restore, report it to the user instead of routing around it.
-  2. **Verify** — run `npm run check` / `npm run test` / `npm run lint` / `npm run format:check` / `npm run build` and confirm `main.js` is in sync (`git diff --exit-code -- main.js`).
-- `npm run dev` (esbuild watch) is only needed while **actively editing** `main.ts`; viewing a branch's behavior needs nothing but the switch + reload (each branch carries its own committed, in-sync `main.js`).
-
-**Never drive the instance the human is working in.** A CDP capture or a `slide-visual-check` run belongs in the dedicated instance, never their own Obsidian — see [vault-cdp-testing](../vault-cdp-testing/SKILL.md) for the rule and the procedure.
+- Iterate with `npm run test:watch` for logic or `npm run test:ui` for rendered behaviour. On macOS prefer `DOCKER_CONTEXT=colima npm run test:ui`. The disposable container handles trust and startup. Never ask the user to reload their desktop for automated checks.
+- For a UI change use `npm run verify:ui` before opening the PR. It runs `verify` then the isolated suite on the same build. For other changes use `npm run verify`. If the runner changes, exercise it too.
+- Inspect any rebuilt `main.js` and stage intentional changes with their source before the bundle check. Check `git status` for unrelated changes. The runner should leave the checkout's example fixtures untouched.
+- Record the tested behaviour, version, theme and relevant measurements. An unavailable Docker engine leaves the UI check outstanding.
 
 ## Workflow
 
@@ -46,18 +41,7 @@ git merge origin/main
 ```
 
 - Resolve any merge conflicts, then verify locally.
-- **Rebuild and test locally** before submitting (run from the repository root):
-
-  ```sh
-  npm ci               # first time only
-  npm run check        # TypeScript type-check (tsc --noEmit)
-  npm run test         # vitest unit tests
-  npm run lint         # ESLint
-  npm run format:check # Prettier
-  npm run build        # the release build → the committed main.js
-  npm run check:scanner # the community scanner's two passes
-  ```
-
+- Follow [local verification](#local-verification) on the merged tree. `verify` covers types, tests, lint, formatting, release build consistency and both scanner passes.
 - Never open a PR that is behind or in conflict with `origin/main`.
 
 ### 3. Commit, push, open a PR
