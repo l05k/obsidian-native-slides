@@ -18,7 +18,7 @@ This skill is the full specification of **Rule 1**, of the review loop in **Rule
 
 Use Node 24 from `.nvmrc`. Run `npm ci` on first checkout or lockfile changes. Stop your dev watcher before release builds. See [background UI tests](../../../docs/development.md#background-ui-tests) and [vault-cdp-testing](../vault-cdp-testing/SKILL.md).
 
-- Iterate with `npm run test:watch` for logic or `npm run test:ui` for rendered behaviour. On macOS prefer `DOCKER_CONTEXT=colima npm run test:ui`. The disposable container handles trust and startup. Never ask the user to reload their desktop for automated checks.
+- Iterate with `npm run test:watch` for logic or `npm run test:ui` for rendered behaviour. On macOS run directly so the dedicated Colima VM stops after the suite. Explicit Docker endpoints are caller-managed. The disposable container handles trust and startup. Never ask the user to reload their desktop for automated checks.
 - For a UI change use `npm run verify:ui` before opening the PR. It runs `verify` then the isolated suite on the same build. For other changes use `npm run verify`. If the runner changes, exercise it too.
 - Inspect any rebuilt `main.js` and stage intentional changes with their source before the bundle check. Check `git status` for unrelated changes. The runner should leave the checkout's example fixtures untouched.
 - Record the tested behaviour, version, theme and relevant measurements. An unavailable Docker engine leaves the UI check outstanding.

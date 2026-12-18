@@ -68,15 +68,16 @@ Start with `nvm install`, `nvm use` and `npm ci`. Iterate with `npm run test:wat
 
 ### Background UI tests
 
-On macOS prefer Docker in a Colima Linux VM. With another local Linux container engine, omit the Colima steps and the `DOCKER_CONTEXT=colima` prefix. The prefix selects a context for one command without changing global settings.
+On macOS install Colima and Docker once (`brew install colima docker` if missing). Run directly without starting a VM first.
 
 ```sh
-brew install colima docker  # only if missing
-colima status               # if stopped, run colima start
-DOCKER_CONTEXT=colima docker info
-DOCKER_CONTEXT=colima npm run test:ui    # iterate
-DOCKER_CONTEXT=colima npm run verify:ui  # full pre-PR check
+npm run test:ui    # iterate
+npm run verify:ui  # full pre-PR check
 ```
+
+`scripts/with-colima.mjs` starts a dedicated `native-slides` VM (2 CPUs, 3 GiB, no host mounts) just before UI checks. It stops the VM on completion, failure or Ctrl+C and keeps the disk cache. The first run downloads VM and container images. Leave the default VM alone and run one suite at a time. On other platforms or with explicit `DOCKER_CONTEXT` or `DOCKER_HOST`, supply a running local engine. The runner leaves its lifecycle to you.
+
+After a forced kill, inspect `colima list`. Only after checking for other users and tests, run `colima stop native-slides` if needed and remove any stale empty `~/.colima/native-slides.lock` directory (under `COLIMA_HOME` if set).
 
 Stop your build watcher first. Both commands build the release bundle. The full check runs `verify` then reuses its build for the UI suite. If intentional changes to `main.js` trip the diff check, review and stage it alongside the source before retrying.
 
@@ -94,7 +95,7 @@ and bar during presentation, and a matching panel screenshot after exit. It also
 slide screenshots with in-document backlinks enabled and disabled. Use this command for unattended
 checks. Manual desktop launches below can take focus.
 
-On failure check the first error and any PNGs and row geometry JSON under `Screenshots:`. For engine failures check the local context and `colima status`. For a checksum error replace only the affected cache file and keep verification enabled. Never switch to a desktop session as a fallback. Extend `scripts/test-ui.mjs` with visible outcomes such as bullet and text positions for siblings with and without images. Include new fixtures in both the Dockerfile and its ignore list.
+On failure check the first error and any PNGs and row geometry JSON under `Screenshots:`. For engine failures check the local context and `colima list`. For a checksum error replace only the affected cache file and keep verification enabled. Never switch to a desktop session as a fallback. Extend `scripts/test-ui.mjs` with visible outcomes such as bullet and text positions for siblings with and without images. Include new fixtures in both the Dockerfile and its ignore list.
 
 ### Optional manual preview
 

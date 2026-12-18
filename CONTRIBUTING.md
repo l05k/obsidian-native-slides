@@ -16,7 +16,7 @@ npm ci
 
 Use `npm run verify` for the local CI checks. For UI changes run `npm run verify:ui` to include the isolated Obsidian suite. Use `npm run test:ui` while iterating.
 
-On macOS prefer Colima. Start it if stopped and run `DOCKER_CONTEXT=colima npm run verify:ui`. See [setup and diagnostics](docs/development.md#background-ui-tests). The suite uses only a disposable copy of repository fixtures from `example-vault/`. Keep your daily Obsidian session and personal vaults out of all testing.
+On macOS install Colima and Docker. The UI commands manage a dedicated VM on demand. Explicit Docker endpoints stay caller-managed. See [setup and diagnostics](docs/development.md#background-ui-tests). The suite uses only a disposable copy of repository fixtures from `example-vault/`. Keep your daily Obsidian session and personal vaults out of all testing.
 
 CI runs the same set and also fails if the committed `main.js` differs from a fresh build (`git diff --exit-code -- main.js`). The scanner's CSS pass has a tracked baseline; see [The community scanner](docs/development.md#the-community-scanner-ci).
 

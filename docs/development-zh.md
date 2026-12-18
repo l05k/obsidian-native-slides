@@ -61,15 +61,16 @@ npm run check:scanner:css  # 用 stylelint-config-obsidianmd 检查 styles.css
 
 ### 后台界面测试
 
-macOS 推荐用 Colima 的 Linux 虚拟机运行 Docker。已有本地 Linux Docker 引擎可直接运行下方两条 npm 命令，省略 `DOCKER_CONTEXT=colima`。使用命令级上下文，不改全局 Docker 配置。
+macOS 首次使用时安装 Colima 和 Docker（缺少时执行 `brew install colima docker`）。直接运行下列命令，无需手动启动虚拟机。
 
 ```sh
-brew install colima docker  # 仅在缺少这些工具时安装
-colima status               # 未启动时运行 colima start
-DOCKER_CONTEXT=colima docker info
-DOCKER_CONTEXT=colima npm run test:ui    # 修改后快速复测
-DOCKER_CONTEXT=colima npm run verify:ui  # 提交前完整验证
+npm run test:ui    # 修改后快速复测
+npm run verify:ui  # 提交前完整验证
 ```
+
+`scripts/with-colima.mjs` 在界面测试开始前启动专用的 `native-slides` 虚拟机（2 核、3 GiB、无宿主目录挂载）。正常结束、测试失败或收到 Ctrl+C 后关闭，保留磁盘缓存。首次运行还需下载虚拟机和容器镜像。默认实例不受影响。不要并行运行两次。非 macOS 环境或显式设置了 `DOCKER_CONTEXT` 或 `DOCKER_HOST` 时，使用自行管理的本地引擎，脚本不会启停它。
+
+强制杀进程后检查 `colima list`。确认没有测试或其他任务在用后，才运行 `colima stop native-slides`，并清理残留的空锁目录 `~/.colima/native-slides.lock`（自定义目录以 `COLIMA_HOME` 为准）。
 
 停止自己的构建监听后运行。两条测试命令都构建发布版。完整验证先运行 `verify`，再复用同一个构建运行界面测试。若预期中的 `main.js` 变化触发差异检查，先审阅并和源码一起暂存，再重试。
 
@@ -85,7 +86,7 @@ DOCKER_CONTEXT=colima npm run verify:ui  # 提交前完整验证
 退出后逐像素比较反向链接区域，再比较开启和关闭反向链接时的整张放映画面。
 桌面端手动调试仍会弹窗，需要无干扰运行时请使用上述命令。
 
-排查失败时查看第一条错误和 `Screenshots:` 目录中已生成的 PNG、行坐标 JSON。引擎不可用时检查本地上下文和 `colima status`。校验和错误时只处理报错的缓存文件，保留校验。不要改用宿主窗口。扩展 `scripts/test-ui.mjs` 时，优先测量实际位置，例如带图列表和同级纯文本列表的圆点、文字起点。新夹具要同时更新 Dockerfile 和它的忽略清单。
+排查失败时查看第一条错误和 `Screenshots:` 目录中已生成的 PNG、行坐标 JSON。引擎不可用时检查本地上下文和 `colima list`。校验和错误时只处理报错的缓存文件，保留校验。不要改用宿主窗口。扩展 `scripts/test-ui.mjs` 时，优先测量实际位置，例如带图列表和同级纯文本列表的圆点、文字起点。新夹具要同时更新 Dockerfile 和它的忽略清单。
 
 ### 可选的手动预览
 
