@@ -13,7 +13,7 @@ try {
   console.log("Docker engine:", server);
 } catch (cause) {
   throw Error(
-    "Check docker info and the selected local context. On macOS, try colima start and DOCKER_CONTEXT=colima npm run test:ui.",
+    "Check docker info and the selected local context. On macOS, unset DOCKER_CONTEXT and DOCKER_HOST for managed Colima.",
     { cause },
   );
 }

@@ -7,8 +7,8 @@ description: Verify UI behaviour in a disposable example vault using Docker, Xvf
 
 ## Default loop
 
-1. From the checkout root use Node 24. Check the local Docker engine. On macOS prefer `colima status` and `DOCKER_CONTEXT=colima docker info`. See [setup and recovery](../../../docs/development.md#background-ui-tests).
-2. Run `npm run test:ui` (on macOS prefix with `DOCKER_CONTEXT=colima`). The runner builds the release, creates a fresh offline container and drives only its example vault through `scripts/vault-cdp.mjs`. It handles the trust dialog there. No desktop setup or reload.
+1. From the checkout root use Node 24. On macOS install Colima and Docker. The dedicated native-slides VM starts and stops automatically. Explicit Docker endpoints require a running engine. See [setup and recovery](../../../docs/development.md#background-ui-tests).
+2. Run `npm run test:ui`. The runner builds the release, creates a fresh offline container and drives only its example vault through `scripts/vault-cdp.mjs`. It handles the trust dialog there. No desktop setup or reload.
 3. Check the exit status and the logged plugin version. Inspect the PNGs and row JSON in the printed `Screenshots:` directory. A failed run may have partial output. Never relax the vault guard or expose the container's CDP port.
 4. For a new regression, extend `scripts/test-ui.mjs` using the guarded connection. Create scratch notes inside the disposable vault. Reproduce on the old code, then rerun with the fix. Check the actual visible outcome, including split panes and themes when relevant. Use `npm run verify:ui` for the final pass.
 
